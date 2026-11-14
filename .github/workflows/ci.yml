@@ -61,6 +61,48 @@ jobs:
       - name: Dependency audit (pnpm audit)
         run: pnpm audit --audit-level=high
 
+  # Added in F1: the migration and database guarantees (§23.5 F1 acceptance criteria) on a real,
+  # throwaway PostgreSQL 18.6 service. Trust auth on a job-local service; no credentials involved.
+  database:
+    name: Database migration and constraints (PostgreSQL 18.6)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18.6
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js (version from .node-version)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Enable pinned pnpm (packageManager field) via Corepack
+        run: |
+          corepack enable pnpm
+          pnpm --version
+
+      - name: Install (frozen lockfile; generates the Prisma client)
+        run: pnpm install --frozen-lockfile
+
+      - name: Migration 0001, roles, audit protection and constraints
+        env:
+          NAQSH_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+        run: pnpm --filter @naqsh/api test:db
+
   secrets:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-24.04

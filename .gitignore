@@ -36,3 +36,6 @@ Thumbs.db
 # Source material that must never enter this repository
 *.xlsx
 *.zip
+
+# Generated Prisma client (F1): rebuilt by `prisma generate` on every install
+apps/api/src/generated/
