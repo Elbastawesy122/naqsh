@@ -1,0 +1,20 @@
+{
+  "name": "@naqsh/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Naqsh web frontend (Next.js App Router). Foundation owned by F4; features by their phases.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "jest --config jest.config.mjs"
+  },
+  "devDependencies": {
+    "@swc/core": "catalog:",
+    "@swc/jest": "catalog:",
+    "@types/jest": "catalog:",
+    "@types/node": "catalog:",
+    "jest": "catalog:",
+    "typescript": "catalog:"
+  }
+}

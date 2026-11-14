@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build and test output
+dist/
+build/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+.turbo/
+
+# Environment files (never commit real values; only *.env.example is tracked)
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Local development data (native PostgreSQL / n8n live outside the repo by default)
+.local/
+.n8n/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Source material that must never enter this repository
+*.xlsx
+*.zip

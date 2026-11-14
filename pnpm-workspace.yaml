@@ -1,0 +1,28 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Single source of truth for shared tool versions (exact pins).
+# Packages reference these with "catalog:".
+# Policy: pin stable releases that are at least ~2 weeks old at the time of pinning.
+catalog:
+  '@eslint/js': 10.0.1
+  '@swc/core': 1.16.21
+  '@swc/jest': 0.2.39
+  '@types/jest': 30.0.0
+  '@types/node': 24.19.2
+  eslint: 10.14.0
+  eslint-config-prettier: 10.1.8
+  globals: 17.13.0
+  jest: 30.5.2
+  prettier: 3.9.10
+  typescript: 6.0.3
+  typescript-eslint: 8.72.1
+
+# Supply-chain guard: don't resolve any package version published less than 7 days ago.
+minimumReleaseAge: 10080
+
+# Dependency install scripts are blocked unless listed here (pnpm default).
+allowBuilds:
+  '@swc/core': true # verifies the native SWC binding used by Jest
+  '@parcel/watcher': false # prebuilt binaries via optional deps; the source build isn't needed
