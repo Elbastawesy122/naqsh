@@ -295,3 +295,7 @@ Open items, owner actions and risks:
 5. External inputs listed in §13 remain open for their later phases.
 
 **F0 has not started.** Its start requires the owner's explicit authorization.
+
+---
+
+**Post-R0 note (2026-11-14):** This R0 record is historical and left unchanged. F0 was later authorized and implemented with Option A (§11.2): Compose is verified in CI, and local development uses native PostgreSQL 18.6 and n8n through Node. pnpm 12.17.0 is set up through Corepack, and the pre-push hook is in place. Results are in [`engineering-baseline.md`](engineering-baseline.md).
