@@ -1,0 +1,40 @@
+{
+  "name": "naqsh",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Naqsh procurement management system (monorepo root).",
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "pnpm@12.17.0",
+  "engines": {
+    "node": ">=24.0.0 <25.0.0",
+    "pnpm": "12.17.0"
+  },
+  "scripts": {
+    "prepare": "node tooling/install-git-hooks.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "pnpm -r --workspace-concurrency=1 run typecheck",
+    "test": "pnpm -r --workspace-concurrency=1 run test && pnpm run test:repo",
+    "test:repo": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.config.mjs",
+    "check:n8n-workflows": "node tooling/check-n8n-workflows.mjs",
+    "verify": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run check:n8n-workflows",
+    "dev:postgres": "node tooling/dev/postgres-local.mjs",
+    "dev:n8n": "node tooling/dev/n8n-local.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "catalog:",
+    "@swc/core": "catalog:",
+    "@swc/jest": "catalog:",
+    "@types/jest": "catalog:",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "catalog:",
+    "globals": "catalog:",
+    "jest": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:"
+  }
+}

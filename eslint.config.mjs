@@ -1,0 +1,73 @@
+// Shared ESLint flat config for the whole monorepo (owned by F0).
+// Packages do not keep their own ESLint config; everything is linted from the root.
+import js from '@eslint/js';
+import prettier from 'eslint-config-prettier';
+import { defineConfig } from 'eslint/config';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+
+import naqsh, { guardrailRules } from './tooling/eslint-plugin-naqsh.mjs';
+
+export default defineConfig(
+  {
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/build/**',
+      '**/coverage/**',
+      '**/.next/**',
+      '**/*.d.ts',
+      'Procurement-System-Analysis-Updated.md',
+    ],
+  },
+
+  {
+    linterOptions: {
+      reportUnusedDisableDirectives: 'error',
+    },
+  },
+
+  // JavaScript (tooling, scripts, config files)
+  {
+    files: ['**/*.{js,mjs,cjs,jsx}'],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: { ...globals.node },
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+  },
+
+  // TypeScript (all workspace packages), with type-aware rules
+  {
+    files: ['**/*.{ts,tsx,mts,cts}'],
+    extends: [...tseslint.configs.strictTypeChecked, ...tseslint.configs.stylisticTypeChecked],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      '@typescript-eslint/consistent-type-imports': 'error',
+      '@typescript-eslint/no-explicit-any': 'error',
+    },
+  },
+
+  // Jest globals in test files
+  {
+    files: ['**/__tests__/**/*.{ts,tsx,mjs}', '**/*.test.{ts,tsx,mjs}'],
+    languageOptions: { globals: { ...globals.jest } },
+  },
+
+  // Formatting is Prettier's job.
+  prettier,
+
+  // Security guardrails: last, so no earlier block can override them.
+  {
+    files: ['**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts}'],
+    plugins: { naqsh },
+    rules: guardrailRules,
+  },
+);

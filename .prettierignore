@@ -1,0 +1,10 @@
+node_modules/
+pnpm-lock.yaml
+coverage/
+dist/
+build/
+.next/
+
+# Authoritative specification and R0 record: kept byte-for-byte as approved.
+Procurement-System-Analysis-Updated.md
+docs/readiness.md

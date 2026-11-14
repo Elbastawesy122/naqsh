@@ -1,0 +1,23 @@
+{
+  "name": "@naqsh/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared Zod contracts and event schemas (owned by F1).",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "jest --config jest.config.mjs"
+  },
+  "devDependencies": {
+    "@swc/core": "catalog:",
+    "@swc/jest": "catalog:",
+    "@types/jest": "catalog:",
+    "@types/node": "catalog:",
+    "jest": "catalog:",
+    "typescript": "catalog:"
+  }
+}

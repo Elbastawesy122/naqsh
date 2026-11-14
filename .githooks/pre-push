@@ -1,0 +1,21 @@
+#!/bin/sh
+# Naqsh pre-push hook (owned by F0): blocks accidental direct pushes to `main`.
+#
+# GitHub Free does not offer branch protection for this private repository, so this LOCAL hook
+# is part of the owner-approved workaround (docs/CONTRIBUTING.md, "Git workflow").
+# It is NOT server-side enforcement: it can be bypassed (e.g. `git push --no-verify`) and only
+# exists on machines where `pnpm install` has run. Every change must still go through a PR with green CI.
+#
+# Args: $1 = remote name, $2 = remote URL. Stdin: "<local ref> <local sha> <remote ref> <remote sha>".
+
+protected_ref="refs/heads/main"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "$protected_ref" ]; then
+    echo "pre-push: direct pushes to 'main' are not allowed." >&2
+    echo "pre-push: push a branch (phase/<id>-<name>) and open a Pull Request instead." >&2
+    exit 1
+  fi
+done
+
+exit 0

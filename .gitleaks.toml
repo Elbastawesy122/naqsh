@@ -1,0 +1,7 @@
+# Secret scanning configuration (gitleaks), used by the "secrets" CI job. Owned by F0.
+# Uses gitleaks' full default rule set. Add allowlist entries only for proven false positives,
+# with a comment explaining each one. Never allowlist a real secret: rotate it instead.
+title = "naqsh gitleaks config"
+
+[extend]
+useDefault = true
