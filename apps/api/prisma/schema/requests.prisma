@@ -1,0 +1,143 @@
+// Purchase requests and review flags (spec §5.4, §6, §15.2). Module: apps/api/src/modules/requests (B1).
+
+enum RequestStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CANCELLED
+
+  @@map("request_status")
+}
+
+/// Display order only (D-12, ND-40): URGENT, then NORMAL, then LOW.
+enum Priority {
+  URGENT
+  NORMAL
+  LOW
+
+  @@map("priority")
+}
+
+enum QuoteException {
+  NONE
+  SOLE_SOURCE
+  QUOTES_UNAVAILABLE
+
+  @@map("quote_exception")
+}
+
+/// Indicators of §5.4 (ND-05).
+enum ReviewFlagType {
+  POSSIBLE_SPLIT
+  POSSIBLE_DUPLICATE
+  POSSIBLE_RELATED
+
+  @@map("review_flag_type")
+}
+
+enum ReviewFlagScore {
+  HIGH
+  MEDIUM
+
+  @@map("review_flag_score")
+}
+
+enum ReviewFlagStatus {
+  OPEN
+  NO_ISSUE
+  FOLLOW_UP
+
+  @@map("review_flag_status")
+}
+
+/// request_no is PR-YYYY-NNNNN (ND-30), reserved from sequence purchase_request_no_seq when the
+/// draft is created and never changed. project_id and department_id are immutable (trigger, D-08/D-09).
+model PurchaseRequest {
+  id                     String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  requestNo              String         @unique @map("request_no")
+  projectId              String         @map("project_id") @db.Uuid
+  departmentId           String         @map("department_id") @db.Uuid
+  requesterId            String         @map("requester_id") @db.Uuid
+  supplierId             String         @map("supplier_id") @db.Uuid
+  supplierSnapshot       Json           @map("supplier_snapshot")
+  title                  String
+  purpose                String?
+  /// Including VAT (D-28). Computed by the server.
+  totalAmount            Decimal        @default(0) @map("total_amount") @db.Decimal(14, 2)
+  status                 RequestStatus  @default(DRAFT)
+  version                Int            @default(1)
+  requestedPriority      Priority       @default(NORMAL) @map("requested_priority")
+  priority               Priority       @default(NORMAL)
+  urgencyReason          String?        @map("urgency_reason")
+  /// Null until the requester answers (required before submission, §5.3).
+  budgetExceeded         Boolean?       @map("budget_exceeded")
+  budgetReason           String?        @map("budget_reason")
+  quoteException         QuoteException @default(NONE) @map("quote_exception")
+  quoteExceptionReason   String?        @map("quote_exception_reason")
+  supersedesRequestId    String?        @map("supersedes_request_id") @db.Uuid
+  cancelReason           String?        @map("cancel_reason")
+  cancelledById          String?        @map("cancelled_by") @db.Uuid
+  cancelledAt            DateTime?      @map("cancelled_at") @db.Timestamptz(3)
+  cancelledAfterApproval Boolean        @default(false) @map("cancelled_after_approval")
+  createdAt              DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project     Project          @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  department  Department       @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  requester   User             @relation("RequestRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  supplier    Supplier         @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  cancelledBy User?            @relation("RequestCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
+  supersedes  PurchaseRequest? @relation("RequestSupersedes", fields: [supersedesRequestId], references: [id], onDelete: Restrict)
+
+  supersededBy       PurchaseRequest[]     @relation("RequestSupersedes")
+  items              PurchaseRequestItem[]
+  cycles             ApprovalCycle[]
+  attachments        Attachment[]
+  reviewFlags        ReviewFlag[]          @relation("ReviewFlagRequest")
+  relatedReviewFlags ReviewFlag[]          @relation("ReviewFlagRelated")
+
+  @@index([projectId, status])
+  @@index([requesterId, status])
+  @@index([supplierId, createdAt])
+  @@map("purchase_requests")
+}
+
+model PurchaseRequestItem {
+  id          String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  requestId   String  @map("request_id") @db.Uuid
+  lineNo      Int     @map("line_no")
+  description String
+  quantity    Decimal @db.Decimal(14, 3)
+  unit        String
+  unitPrice   Decimal @map("unit_price") @db.Decimal(14, 2)
+  lineTotal   Decimal @map("line_total") @db.Decimal(14, 2)
+
+  request PurchaseRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@unique([requestId, lineNo])
+  @@map("purchase_request_items")
+}
+
+/// Review alerts for the Finance Manager (D-13, ND-05). Never block or accuse.
+model ReviewFlag {
+  id               String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  type             ReviewFlagType
+  requestId        String           @map("request_id") @db.Uuid
+  relatedRequestId String           @map("related_request_id") @db.Uuid
+  indicators       Json
+  score            ReviewFlagScore
+  status           ReviewFlagStatus @default(OPEN)
+  reviewedById     String?          @map("reviewed_by") @db.Uuid
+  reviewedAt       DateTime?        @map("reviewed_at") @db.Timestamptz(3)
+  reviewNote       String?          @map("review_note")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  request        PurchaseRequest @relation("ReviewFlagRequest", fields: [requestId], references: [id], onDelete: Restrict)
+  relatedRequest PurchaseRequest @relation("ReviewFlagRelated", fields: [relatedRequestId], references: [id], onDelete: Restrict)
+  reviewedBy     User?           @relation(fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  @@unique([type, requestId, relatedRequestId])
+  @@index([status])
+  @@map("review_flags")
+}

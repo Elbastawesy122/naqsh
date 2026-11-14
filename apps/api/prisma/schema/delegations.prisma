@@ -1,0 +1,64 @@
+// Delegations (spec §7.5, §15.2, ND-08). Module: apps/api/src/modules/delegations (C2).
+
+enum DelegationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ENDED_EARLY
+
+  @@map("delegation_status")
+}
+
+/// Written, time-bound delegation. Validity is computed at decision time
+/// (starts_at <= now < ends_at, approved, not ended early); no scheduled job decides it.
+/// The signed document is mandatory: document_attachment_id is NOT NULL with a DEFERRABLE
+/// foreign key, so the delegation and its DELEGATION_DOC attachment are created in one transaction.
+/// The maximum duration (CFG-07) and the no-overlap rule are configurable/policy rules (F5, C2),
+/// not database constraints.
+model Delegation {
+  id                   String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  delegatorId          String           @map("delegator_id") @db.Uuid
+  delegateId           String           @map("delegate_id") @db.Uuid
+  authority            Authority
+  startsAt             DateTime         @map("starts_at") @db.Timestamptz(3)
+  endsAt               DateTime         @map("ends_at") @db.Timestamptz(3)
+  maxAmount            Decimal?         @map("max_amount") @db.Decimal(14, 2)
+  status               DelegationStatus @default(PENDING)
+  /// The delegator, or an Admin acting on their behalf with the signed document (§7.5).
+  requestedById        String           @map("requested_by") @db.Uuid
+  approvedById         String?          @map("approved_by") @db.Uuid
+  approvedAt           DateTime?        @map("approved_at") @db.Timestamptz(3)
+  rejectedReason       String?          @map("rejected_reason")
+  notifiedAt           DateTime?        @map("notified_at") @db.Timestamptz(3)
+  endedEarlyAt         DateTime?        @map("ended_early_at") @db.Timestamptz(3)
+  endedEarlyById       String?          @map("ended_early_by") @db.Uuid
+  endedEarlyReason     String?          @map("ended_early_reason")
+  documentAttachmentId String           @unique @map("document_attachment_id") @db.Uuid
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  delegator          User       @relation("DelegationDelegator", fields: [delegatorId], references: [id], onDelete: Restrict)
+  delegate           User       @relation("DelegationDelegate", fields: [delegateId], references: [id], onDelete: Restrict)
+  requestedBy        User       @relation("DelegationRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy         User?      @relation("DelegationApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  endedEarlyBy       User?      @relation("DelegationEndedBy", fields: [endedEarlyById], references: [id], onDelete: Restrict)
+  documentAttachment Attachment @relation("DelegationDocument", fields: [documentAttachmentId], references: [id], onDelete: Restrict)
+
+  projects    DelegationProject[]
+  steps       ApprovalStep[]
+  attachments Attachment[]        @relation("DelegationAttachments")
+
+  @@index([delegateId, authority, status])
+  @@map("delegations")
+}
+
+model DelegationProject {
+  id           String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  delegationId String @map("delegation_id") @db.Uuid
+  projectId    String @map("project_id") @db.Uuid
+
+  delegation Delegation @relation(fields: [delegationId], references: [id], onDelete: Restrict)
+  project    Project    @relation(fields: [projectId], references: [id], onDelete: Restrict)
+
+  @@unique([delegationId, projectId])
+  @@map("delegation_projects")
+}

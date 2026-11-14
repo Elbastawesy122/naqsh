@@ -1,0 +1,73 @@
+// Attachments (spec §10, §15.2). Module: apps/api/src/modules/attachments (B2).
+
+enum AttachmentCategory {
+  QUOTATION
+  EXCEPTION_SUPPORT
+  SUPPORTING
+  DELEGATION_DOC
+  LEGACY_EVIDENCE
+
+  @@map("attachment_category")
+}
+
+enum AttachmentValidationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+
+  @@map("attachment_validation_status")
+}
+
+/// ClamAV is deferred (D-33, ND-22). Adding scan states later is an additive enum change.
+enum AttachmentScanStatus {
+  NOT_SCANNED
+
+  @@map("attachment_scan_status")
+}
+
+enum AttachmentStatus {
+  ACTIVE
+  VOIDED
+  REPLACED
+
+  @@map("attachment_status")
+}
+
+/// Exactly one owner (request, delegation or legacy request), at most 5 MB (CHECK constraints).
+/// The original name is kept only here; storage_key is random. Never deleted (D-34).
+model Attachment {
+  id               String                     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  requestId        String?                    @map("request_id") @db.Uuid
+  delegationId     String?                    @map("delegation_id") @db.Uuid
+  legacyRequestId  String?                    @map("legacy_request_id") @db.Uuid
+  category         AttachmentCategory
+  originalName     String                     @map("original_name")
+  storageKey       String                     @unique @map("storage_key")
+  detectedMime     String                     @map("detected_mime")
+  sizeBytes        Int                        @map("size_bytes")
+  sha256           String                     @db.Char(64)
+  validationStatus AttachmentValidationStatus @default(PENDING) @map("validation_status")
+  scanStatus       AttachmentScanStatus       @default(NOT_SCANNED) @map("scan_status")
+  status           AttachmentStatus           @default(ACTIVE)
+  replacedById     String?                    @unique @map("replaced_by_id") @db.Uuid
+  uploadedById     String                     @map("uploaded_by") @db.Uuid
+  voidedById       String?                    @map("voided_by") @db.Uuid
+  voidedAt         DateTime?                  @map("voided_at") @db.Timestamptz(3)
+  voidReason       String?                    @map("void_reason")
+  createdAt        DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  request       PurchaseRequest?       @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  delegation    Delegation?            @relation("DelegationAttachments", fields: [delegationId], references: [id], onDelete: Restrict)
+  legacyRequest LegacyPurchaseRequest? @relation(fields: [legacyRequestId], references: [id], onDelete: Restrict)
+  replacedBy    Attachment?            @relation("AttachmentReplacement", fields: [replacedById], references: [id], onDelete: Restrict)
+  replaces      Attachment?            @relation("AttachmentReplacement")
+  uploadedBy    User                   @relation("AttachmentUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  voidedBy      User?                  @relation("AttachmentVoidedBy", fields: [voidedById], references: [id], onDelete: Restrict)
+
+  documentOfDelegation Delegation? @relation("DelegationDocument")
+
+  @@index([requestId, category, status])
+  @@index([delegationId])
+  @@index([legacyRequestId])
+  @@map("attachments")
+}

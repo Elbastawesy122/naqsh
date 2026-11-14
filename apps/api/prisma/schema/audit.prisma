@@ -1,0 +1,60 @@
+// Audit log and retention (spec §11, §15.2, §20.3). Module: apps/api/src/modules/audit (D1, D3).
+
+enum AuditActorType {
+  PRINCIPAL
+  DELEGATE
+  SYSTEM
+  INTEGRATION
+
+  @@map("audit_actor_type")
+}
+
+enum RetentionReviewStatus {
+  PENDING
+  REVIEWED
+
+  @@map("retention_review_status")
+}
+
+/// Append-only (§11.3, ND-25): the app role has INSERT and SELECT only, and a trigger rejects
+/// UPDATE, DELETE and TRUNCATE for everyone. hash = SHA-256 chain written by the F2 audit writer.
+/// People are referenced by id only; no names, emails, IPs, tokens or document content (ND-26).
+model AuditLog {
+  seq           BigInt         @id @default(autoincrement())
+  occurredAt    DateTime       @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  actorUserId   String?        @map("actor_user_id") @db.Uuid
+  actorType     AuditActorType @map("actor_type")
+  delegationId  String?        @map("delegation_id") @db.Uuid
+  action        String
+  entityType    String         @map("entity_type")
+  entityId      String?        @map("entity_id")
+  changes       Json?
+  correlationId String         @map("correlation_id")
+  prevHash      String?        @map("prev_hash") @db.Char(64)
+  hash          String         @db.Char(64)
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId])
+  @@index([actorUserId])
+  @@map("audit_logs")
+}
+
+/// Records eligible for disposal and their review (D-56). Disposal itself stays disabled (EX-11).
+model RetentionReview {
+  id              String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  entityType      String                @map("entity_type")
+  entityId        String                @map("entity_id")
+  eligibleAt      DateTime              @map("eligible_at") @db.Timestamptz(3)
+  status          RetentionReviewStatus @default(PENDING)
+  legalHold       Boolean               @default(false) @map("legal_hold")
+  legalHoldReason String?               @map("legal_hold_reason")
+  reviewedById    String?               @map("reviewed_by") @db.Uuid
+  reviewedAt      DateTime?             @map("reviewed_at") @db.Timestamptz(3)
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  reviewedBy User? @relation(fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  @@unique([entityType, entityId])
+  @@map("retention_reviews")
+}

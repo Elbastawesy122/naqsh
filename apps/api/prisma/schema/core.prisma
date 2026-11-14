@@ -1,0 +1,81 @@
+// Core tables (spec §12.7, §15.2, §16.2, §16.3). Module: apps/api/src/core (F2).
+
+enum AdminRequestType {
+  ROLE_GRANT
+  PROJECT_REACTIVATION
+
+  @@map("admin_request_type")
+}
+
+enum AdminRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@map("admin_request_status")
+}
+
+enum OutboxStatus {
+  PENDING
+  RETRYING
+  DISPATCHED
+  DEAD
+  EXPIRED
+
+  @@map("outbox_status")
+}
+
+/// Maker-checker requests (§4.3, D-36, ND-10). The decider must differ from the requester
+/// and from the beneficiary (CHECK constraints).
+model AdminRequest {
+  id                String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  type              AdminRequestType
+  payload           Json
+  status            AdminRequestStatus @default(PENDING)
+  requestedById     String             @map("requested_by") @db.Uuid
+  beneficiaryUserId String?            @map("beneficiary_user_id") @db.Uuid
+  decidedById       String?            @map("decided_by") @db.Uuid
+  decidedAt         DateTime?          @map("decided_at") @db.Timestamptz(3)
+  decisionReason    String?            @map("decision_reason")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  requestedBy User  @relation("AdminRequestRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  beneficiary User? @relation("AdminRequestBeneficiary", fields: [beneficiaryUserId], references: [id], onDelete: Restrict)
+  decidedBy   User? @relation("AdminRequestDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@index([status, type])
+  @@map("admin_requests")
+}
+
+/// Configurable values (CFG-xx). Defaults live in a reviewed file (F5); every change is audited.
+model AppSetting {
+  key         String   @id
+  value       Json
+  updatedById String?  @map("updated_by") @db.Uuid
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@map("app_settings")
+}
+
+/// Transactional outbox (D-48, §12.7). Written in the same transaction as the business change.
+model OutboxEvent {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  eventId        String       @unique @map("event_id") @db.Uuid
+  eventType      String       @map("event_type")
+  eventVersion   Int          @map("event_version")
+  idempotencyKey String       @unique @map("idempotency_key")
+  payload        Json
+  status         OutboxStatus @default(PENDING)
+  attempts       Int          @default(0)
+  nextAttemptAt  DateTime     @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lastError      String?      @map("last_error")
+  expiresAt      DateTime?    @map("expires_at") @db.Timestamptz(3)
+  correlationId  String       @map("correlation_id")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  dispatchedAt   DateTime?    @map("dispatched_at") @db.Timestamptz(3)
+
+  @@index([status, nextAttemptAt])
+  @@map("outbox_events")
+}

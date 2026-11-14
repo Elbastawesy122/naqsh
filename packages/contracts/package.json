@@ -19,5 +19,8 @@
     "@types/node": "catalog:",
     "jest": "catalog:",
     "typescript": "catalog:"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
   }
 }

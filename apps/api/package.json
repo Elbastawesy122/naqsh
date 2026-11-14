@@ -6,15 +6,27 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
+    "postinstall": "prisma generate",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "jest --config jest.config.mjs"
+    "test": "jest --config jest.config.mjs",
+    "test:db": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.db.config.mjs --runInBand",
+    "prisma:validate": "prisma validate",
+    "db:migrate": "prisma migrate deploy"
   },
   "devDependencies": {
     "@swc/core": "catalog:",
     "@swc/jest": "catalog:",
     "@types/jest": "catalog:",
     "@types/node": "catalog:",
+    "@types/pg": "8.23.1",
     "jest": "catalog:",
+    "pg": "8.23.1",
+    "prisma": "7.10.1",
     "typescript": "catalog:"
+  },
+  "dependencies": {
+    "@naqsh/contracts": "workspace:*",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1"
   }
 }
