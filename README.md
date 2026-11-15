@@ -7,14 +7,16 @@ Procurement management system: purchase requests, approvals under `FIN-POL-007`,
 - **Who owns which files:** [`docs/MODULE_OWNERSHIP.md`](docs/MODULE_OWNERSHIP.md)
 - **Readiness gate (R0):** [`docs/readiness.md`](docs/readiness.md)
 - **Engineering baseline (F0):** [`docs/engineering-baseline.md`](docs/engineering-baseline.md)
+- **Domain model and contracts (F1):** [`docs/domain-contracts.md`](docs/domain-contracts.md), [`docs/api-catalog.md`](docs/api-catalog.md), [`docs/events-catalog.md`](docs/events-catalog.md)
 
 ## Status
 
-| Phase                                 | State                                                                                                                  |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| R0: Readiness Gate                    | Done                                                                                                                   |
-| F0: Repository & Engineering Baseline | Implemented; in review on PR `phase/f0-engineering-baseline`. See `docs/engineering-baseline.md` for verified results. |
-| F1 onward                             | Not started. Each phase needs explicit owner authorization.                                                            |
+| Phase                                 | State                                                                                     |
+| ------------------------------------- | ----------------------------------------------------------------------------------------- |
+| R0: Readiness Gate                    | Done                                                                                      |
+| F0: Repository & Engineering Baseline | Done (PR #1, merged)                                                                      |
+| F1: Domain Model & Shared Contracts   | Implemented; in review on PR `phase/f1-domain-contracts`. See `docs/domain-contracts.md`. |
+| F2 onward                             | Not started. Each phase needs explicit owner authorization.                               |
 
 ## Quick start (Windows, no Docker)
 

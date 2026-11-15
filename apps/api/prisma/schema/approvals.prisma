@@ -1,0 +1,98 @@
+// Approval cycles and steps (spec §7, §15.2, §15.3). Module: apps/api/src/modules/approvals (C1).
+
+/// Authority required by a step, also the authority a delegation transfers (§7.3, §7.5).
+enum Authority {
+  PM
+  FINANCE
+  CEO
+
+  @@map("authority")
+}
+
+enum CycleStatus {
+  ACTIVE
+  APPROVED
+  REJECTED
+  WITHDRAWN
+  CANCELLED
+
+  @@map("cycle_status")
+}
+
+/// WAITING: later step not reached yet. PENDING: current step. CLOSED: the cycle ended
+/// (rejected, withdrawn or cancelled) before this step was decided.
+enum StepStatus {
+  WAITING
+  PENDING
+  APPROVED
+  REJECTED
+  CLOSED
+
+  @@map("step_status")
+}
+
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+
+  @@map("approval_decision")
+}
+
+enum BlockedReason {
+  SUPPLIER_SUSPENDED
+  NO_ELIGIBLE_APPROVER
+
+  @@map("blocked_reason")
+}
+
+/// One per submission (D-06). Snapshot and policy version are kept; closed cycles are never
+/// edited. At most one ACTIVE cycle per request (partial unique index in migration 0001).
+model ApprovalCycle {
+  id              String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  requestId       String      @map("request_id") @db.Uuid
+  cycleNo         Int         @map("cycle_no")
+  status          CycleStatus @default(ACTIVE)
+  policyCode      String      @map("policy_code")
+  policyVersion   String      @map("policy_version")
+  amountSnapshot  Decimal     @map("amount_snapshot") @db.Decimal(14, 2)
+  requestVersion  Int         @map("request_version")
+  requestSnapshot Json        @map("request_snapshot")
+  startedAt       DateTime    @default(now()) @map("started_at") @db.Timestamptz(3)
+  closedAt        DateTime?   @map("closed_at") @db.Timestamptz(3)
+
+  request PurchaseRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  steps   ApprovalStep[]
+
+  @@unique([requestId, cycleNo])
+  @@map("approval_cycles")
+}
+
+/// Unique (cycle_id, step_order) plus a conditional update on status = 'PENDING' prevents
+/// double approval (§15.3). There is deliberately NO constraint stopping one person from
+/// deciding several steps (D-21).
+model ApprovalStep {
+  id                 String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  cycleId            String            @map("cycle_id") @db.Uuid
+  stepOrder          Int               @map("step_order")
+  requiredAuthority  Authority         @map("required_authority")
+  status             StepStatus        @default(WAITING)
+  decidedById        String?           @map("decided_by") @db.Uuid
+  actingForUserId    String?           @map("acting_for_user_id") @db.Uuid
+  delegationId       String?           @map("delegation_id") @db.Uuid
+  decision           ApprovalDecision?
+  comment            String?
+  priorityDecision   Priority?         @map("priority_decision")
+  budgetExceptionAck Boolean?          @map("budget_exception_ack")
+  blockedReason      BlockedReason?    @map("blocked_reason")
+  assignedAt         DateTime?         @map("assigned_at") @db.Timestamptz(3)
+  decidedAt          DateTime?         @map("decided_at") @db.Timestamptz(3)
+
+  cycle      ApprovalCycle @relation(fields: [cycleId], references: [id], onDelete: Restrict)
+  decidedBy  User?         @relation("StepDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  actingFor  User?         @relation("StepActingFor", fields: [actingForUserId], references: [id], onDelete: Restrict)
+  delegation Delegation?   @relation(fields: [delegationId], references: [id], onDelete: Restrict)
+
+  @@unique([cycleId, stepOrder])
+  @@index([status, requiredAuthority])
+  @@map("approval_steps")
+}

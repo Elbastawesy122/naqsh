@@ -65,7 +65,7 @@ The repository is **private** on **GitHub Free**. Branch protection and rulesets
 
 1. **Never commit directly to `main`.** The only direct commit was the initial baseline, made to create the branch.
 2. **All changes go through a Pull Request** from a branch named `phase/<id>-<name>` (e.g. `phase/f1-domain-contracts`). For small separate changes use `fix/<topic>`, `docs/<topic>`, or `schema/<topic>` for a Schema Change PR.
-3. **Merge only after CI is green** (all four jobs). Use squash merges, then delete the branch.
+3. **Merge only after CI is green** (all five jobs). Use squash merges, then delete the branch.
 4. **Local pre-push hook.** `pnpm install` runs `tooling/install-git-hooks.mjs`, which sets `core.hooksPath=.githooks`. `.githooks/pre-push` refuses pushes to `main`.
    - **Limitation:** the hook is local only. It can be bypassed (`--no-verify`) and only exists after `pnpm install`. It's a safety net, not enforcement.
 5. **Production deployment** will use a **manually triggered workflow** (`workflow_dispatch`, run by the owner) instead of a GitHub Environment approval (D-53 adapted). On GitHub Free, environments aren't available for private repositories, so required reviewers aren't either. **Not configured in F0.**
@@ -95,12 +95,13 @@ Shared, frozen files include the Prisma schema, `packages/contracts`, the API, e
 
 CI runs on every PR, on pushes to `main`, and on manual dispatch. It uses GitHub-hosted `ubuntu-24.04` runners only, with no paid services, and actions pinned to commit SHAs.
 
-| Job               | What it verifies                                                                                                                                                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **quality**       | Corepack pnpm 12.17.0 → `pnpm install --frozen-lockfile` → `format:check` → `lint` → `typecheck` → `test` (package smoke tests and repository guardrail tests) → n8n workflow JSON check → `pnpm audit --audit-level=high`     |
-| **secrets**       | gitleaks 8.30.1 (checksum-verified binary) scans the **full git history** with the default rules                                                                                                                               |
-| **workflow-lint** | actionlint 1.7.12 on `.github/workflows/*`                                                                                                                                                                                     |
-| **compose**       | `docker compose config` → `up --wait` → both containers `healthy` → PostgreSQL major 18 and the databases exist → n8n `/healthz/readiness` → the n8n DB role **cannot** connect to the app DB → `down --volumes` (always runs) |
+| Job               | What it verifies                                                                                                                                                                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **quality**       | Corepack pnpm 12.17.0 → `pnpm install --frozen-lockfile` → `format:check` → `lint` → `typecheck` → `test` (package smoke tests and repository guardrail tests) → n8n workflow JSON check → `pnpm audit --audit-level=high`                           |
+| **secrets**       | gitleaks 8.30.1 (checksum-verified binary) scans the **full git history** with the default rules                                                                                                                                                     |
+| **database**      | (F1) PostgreSQL 18.6 service → `pnpm install --frozen-lockfile` (generates the Prisma client) → `pnpm --filter @naqsh/api test:db`: migration 0001 on a fresh database, no schema drift, roles and `audit_logs` protection, constraints and triggers |
+| **workflow-lint** | actionlint 1.7.12 on `.github/workflows/*`                                                                                                                                                                                                           |
+| **compose**       | `docker compose config` → `up --wait` → both containers `healthy` → PostgreSQL major 18 and the databases exist → n8n `/healthz/readiness` → the n8n DB role **cannot** connect to the app DB → `down --volumes` (always runs)                       |
 
 The `compose` job is where the F0 acceptance criterion "`docker compose up` starts Postgres and n8n" is verified (owner-approved Option A). It uses a throwaway `.env` with random values, never real credentials.
 

@@ -8,3 +8,8 @@ build/
 # Authoritative specification and R0 record: kept byte-for-byte as approved.
 Procurement-System-Analysis-Updated.md
 docs/readiness.md
+
+# Generated (F1): Prisma client, and catalog docs rendered from packages/contracts (checked by a test)
+apps/api/src/generated/
+docs/api-catalog.md
+docs/events-catalog.md

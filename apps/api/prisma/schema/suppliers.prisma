@@ -1,0 +1,36 @@
+// Suppliers (spec §9.1, §15.2). Module: apps/api/src/modules/suppliers (A2).
+
+enum SupplierStatus {
+  PENDING_APPROVAL
+  ACTIVE
+  SUSPENDED
+  REJECTED
+
+  @@map("supplier_status")
+}
+
+/// Entered by Admin, approved by the Finance Manager before use (D-24, ND-04). Never deleted.
+model Supplier {
+  id           String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name         String
+  crNumber     String?        @map("cr_number")
+  /// Unique when present.
+  vatNumber    String?        @unique @map("vat_number")
+  contact      Json?
+  status       SupplierStatus @default(PENDING_APPROVAL)
+  statusReason String?        @map("status_reason")
+  createdById  String         @map("created_by") @db.Uuid
+  approvedById String?        @map("approved_by") @db.Uuid
+  approvedAt   DateTime?      @map("approved_at") @db.Timestamptz(3)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  createdBy  User  @relation("SupplierCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedBy User? @relation("SupplierApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+
+  requests       PurchaseRequest[]
+  legacyRequests LegacyPurchaseRequest[]
+
+  @@index([status])
+  @@map("suppliers")
+}

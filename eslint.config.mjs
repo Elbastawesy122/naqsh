@@ -17,6 +17,7 @@ export default defineConfig(
       '**/coverage/**',
       '**/.next/**',
       '**/*.d.ts',
+      'apps/api/src/generated/**', // Prisma client, generated on install (F1)
       'Procurement-System-Analysis-Updated.md',
     ],
   },

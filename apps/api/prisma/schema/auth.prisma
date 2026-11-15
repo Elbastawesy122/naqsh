@@ -1,0 +1,155 @@
+// Identity & Access (spec §4, §14.2, §15.2). Module: apps/api/src/modules/auth (F3, A1).
+
+/// The eight roles of §4.2. Permissions per role live in the reviewed code catalog
+/// (packages/contracts, permissions.ts), never in the database (D-36).
+enum Role {
+  REQUESTER
+  PROJECT_MANAGER
+  FINANCE_MANAGER
+  CEO
+  DEPUTY_CEO
+  SENIOR_MANAGEMENT
+  ADMIN
+  AUDITOR
+
+  @@map("role")
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  DISABLED
+
+  @@map("user_status")
+}
+
+enum OneTimeTokenPurpose {
+  INVITE
+  RESET
+  EMAIL_OTP
+  ASSISTANT
+  UPLOAD
+
+  @@map("one_time_token_purpose")
+}
+
+model User {
+  id              String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// Stored lower-case (CHECK constraint).
+  email           String     @unique
+  fullName        String     @map("full_name")
+  status          UserStatus @default(INVITED)
+  passwordHash    String?    @map("password_hash")
+  totpSecretEnc   String?    @map("totp_secret_enc")
+  mfaEnabled      Boolean    @default(false) @map("mfa_enabled")
+  /// Set when personal data is replaced by pseudonymous values (ND-26). The id is kept.
+  pseudonymizedAt DateTime?  @map("pseudonymized_at") @db.Timestamptz(3)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  roles         UserRole[]
+  sessions      Session[]
+  oneTimeTokens OneTimeToken[]
+  authEvents    AuthEvent[]
+
+  adminRequestsMade        AdminRequest[] @relation("AdminRequestRequestedBy")
+  adminRequestsDecided     AdminRequest[] @relation("AdminRequestDecidedBy")
+  adminRequestsBeneficiary AdminRequest[] @relation("AdminRequestBeneficiary")
+  settingsUpdated          AppSetting[]
+
+  projectsAsPrimaryPm Project[]       @relation("ProjectPrimaryPm")
+  projectsAsBackupPm  Project[]       @relation("ProjectBackupPm")
+  projectMemberships  ProjectMember[]
+
+  suppliersCreated  Supplier[] @relation("SupplierCreatedBy")
+  suppliersApproved Supplier[] @relation("SupplierApprovedBy")
+
+  requestsCreated     PurchaseRequest[] @relation("RequestRequester")
+  requestsCancelled   PurchaseRequest[] @relation("RequestCancelledBy")
+  reviewFlagsReviewed ReviewFlag[]
+
+  stepsDecided   ApprovalStep[] @relation("StepDecidedBy")
+  stepsActingFor ApprovalStep[] @relation("StepActingFor")
+
+  delegationsGiven     Delegation[] @relation("DelegationDelegator")
+  delegationsReceived  Delegation[] @relation("DelegationDelegate")
+  delegationsRequested Delegation[] @relation("DelegationRequestedBy")
+  delegationsApproved  Delegation[] @relation("DelegationApprovedBy")
+  delegationsEnded     Delegation[] @relation("DelegationEndedBy")
+
+  attachmentsUploaded Attachment[] @relation("AttachmentUploadedBy")
+  attachmentsVoided   Attachment[] @relation("AttachmentVoidedBy")
+
+  auditLogs        AuditLog[]
+  retentionReviews RetentionReview[]
+
+  notifications         Notification[]
+  workflowFailuresAcked WorkflowFailure[]
+  importBatches         ImportBatch[]
+  legacyReviewNotes     LegacyReviewNote[]
+
+  @@map("users")
+}
+
+model UserRole {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      Role
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, role])
+  @@map("user_roles")
+}
+
+/// Server-side sessions (no JWT) so they can be revoked at once (§14.2, D-40, CFG-09).
+model Session {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  tokenHash      String    @unique @map("token_hash")
+  mfaVerifiedAt  DateTime? @map("mfa_verified_at") @db.Timestamptz(3)
+  lastActivityAt DateTime  @default(now()) @map("last_activity_at") @db.Timestamptz(3)
+  lastReauthAt   DateTime? @map("last_reauth_at") @db.Timestamptz(3)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Single-use tokens: invites, password reset, email OTP, assistant and upload tokens.
+model OneTimeToken {
+  id        String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String              @map("user_id") @db.Uuid
+  purpose   OneTimeTokenPurpose
+  tokenHash String              @unique @map("token_hash")
+  expiresAt DateTime            @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime?           @map("used_at") @db.Timestamptz(3)
+  attempts  Int                 @default(0)
+  scope     Json?
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, purpose])
+  @@map("one_time_tokens")
+}
+
+/// Every login attempt, successful or not. Never stores an IP address (D-42).
+model AuthEvent {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId         String?  @map("user_id") @db.Uuid
+  emailAttempted String   @map("email_attempted")
+  success        Boolean
+  reason         String?
+  occurredAt     DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, occurredAt])
+  @@map("auth_events")
+}

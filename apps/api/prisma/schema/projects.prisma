@@ -1,0 +1,57 @@
+// Projects and departments (spec §9.2, §15.2). Module: apps/api/src/modules/projects (A2).
+
+enum ProjectStatus {
+  ACTIVE
+  ARCHIVED
+
+  @@map("project_status")
+}
+
+model Department {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  requests PurchaseRequest[]
+
+  @@map("departments")
+}
+
+/// Never deleted, only archived (D-25). Primary and backup PM are assigned by Senior Management
+/// (D-26) and must differ (CHECK constraint).
+model Project {
+  id          String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code        String        @unique
+  name        String
+  status      ProjectStatus @default(ACTIVE)
+  primaryPmId String?       @map("primary_pm_id") @db.Uuid
+  backupPmId  String?       @map("backup_pm_id") @db.Uuid
+  archivedAt  DateTime?     @map("archived_at") @db.Timestamptz(3)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  primaryPm User? @relation("ProjectPrimaryPm", fields: [primaryPmId], references: [id], onDelete: Restrict)
+  backupPm  User? @relation("ProjectBackupPm", fields: [backupPmId], references: [id], onDelete: Restrict)
+
+  members            ProjectMember[]
+  requests           PurchaseRequest[]
+  delegationProjects DelegationProject[]
+  legacyRequests     LegacyPurchaseRequest[]
+
+  @@map("projects")
+}
+
+model ProjectMember {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("project_members")
+}

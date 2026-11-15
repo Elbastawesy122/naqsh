@@ -1,0 +1,167 @@
+// Attachments (B2), audit (D1), historical data (D2), reports (E2), notifications and
+// integration screen (N1), settings (F2). Spec §10, §11, §12, §16.3, §20.
+import { z } from 'zod';
+
+import { IsoDateTime, Money, Reason, RequestNo, RequiredText, Uuid } from '../common.js';
+import {
+  AttachmentCategory,
+  AttachmentScanStatus,
+  AttachmentStatus,
+  AttachmentValidationStatus,
+  AuditActorType,
+  LegacyFlag,
+  LegacyVerificationStatus,
+  Priority,
+  RequestStatus,
+} from '../enums.js';
+
+// Attachments (§10.1). The file itself is the multipart "file" part; these are the other fields.
+export const ALLOWED_MIME_TYPES = [
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'image/jpeg',
+  'image/png',
+] as const;
+
+export const UploadAttachmentFields = z.strictObject({
+  category: z.enum(['QUOTATION', 'EXCEPTION_SUPPORT', 'SUPPORTING']),
+});
+export const VoidAttachmentRequest = z.strictObject({ reason: Reason });
+
+export const AttachmentDto = z.strictObject({
+  id: Uuid,
+  category: AttachmentCategory,
+  originalName: z.string(),
+  detectedMime: z.enum(ALLOWED_MIME_TYPES),
+  sizeBytes: z.number().int().positive(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  validationStatus: AttachmentValidationStatus,
+  scanStatus: AttachmentScanStatus,
+  status: AttachmentStatus,
+  replacedById: Uuid.nullable(),
+  uploadedBy: Uuid,
+  createdAt: IsoDateTime,
+});
+
+// Audit (§11). Entries carry ids only (ND-26).
+export const AuditQuery = z.strictObject({
+  entityType: z.string().max(100).optional(),
+  entityId: z.string().max(100).optional(),
+  actorUserId: Uuid.optional(),
+  from: IsoDateTime.optional(),
+  to: IsoDateTime.optional(),
+  afterSeq: z.coerce.number().int().min(0).optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(100),
+});
+export const AuditLogEntryDto = z.strictObject({
+  seq: z.string().regex(/^\d+$/),
+  occurredAt: IsoDateTime,
+  actorUserId: Uuid.nullable(),
+  actorType: AuditActorType,
+  delegationId: Uuid.nullable(),
+  action: z.string(),
+  entityType: z.string(),
+  entityId: z.string().nullable(),
+  changes: z.record(z.string(), z.unknown()).nullable(),
+  correlationId: z.string(),
+  prevHash: z.string().nullable(),
+  hash: z.string(),
+});
+export const AuditVerifyResponse = z.strictObject({
+  valid: z.boolean(),
+  checkedFromSeq: z.string(),
+  checkedToSeq: z.string(),
+  firstInvalidSeq: z.string().nullable(),
+});
+export const AuditExportRequest = z.strictObject({
+  fromSeq: z.coerce.number().int().min(1).optional(),
+  toSeq: z.coerce.number().int().min(1).optional(),
+  reason: Reason,
+});
+/** Manifest shipped with every export (D-37). */
+export const AuditExportManifest = z.strictObject({
+  exportedBy: Uuid,
+  exportedAt: IsoDateTime,
+  fromSeq: z.string(),
+  toSeq: z.string(),
+  rowCount: z.number().int().min(0),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
+// Historical data (§20)
+export const LegacyRequestDto = z.strictObject({
+  id: Uuid,
+  legacyRequestNo: z.string().nullable(),
+  sourceRowNo: z.number().int().min(1),
+  raw: z.record(z.string(), z.unknown()),
+  originalAmountText: z.string().nullable(),
+  normalizedAmount: Money.nullable(),
+  normalizationNote: z.string().nullable(),
+  flags: z.array(LegacyFlag),
+  verificationStatus: LegacyVerificationStatus,
+});
+/** Evidence excerpt length is configurable (ND-28, default 500); the server enforces it. */
+export const AddLegacyReviewNoteRequest = z.strictObject({
+  note: RequiredText(4000),
+  verificationStatus: LegacyVerificationStatus.optional(),
+  evidenceRef: z
+    .strictObject({
+      messageAt: IsoDateTime,
+      senderAsShown: RequiredText(200),
+    })
+    .optional(),
+  excerpt: z.string().trim().max(2000).optional(),
+});
+
+// Reports (E2, §12.4). Aggregates only, no personal details on the dashboard.
+export const ReportQuery = z.strictObject({
+  from: IsoDateTime.optional(),
+  to: IsoDateTime.optional(),
+  projectId: Uuid.optional(),
+  format: z.enum(['json', 'csv']).default('json'),
+});
+export const StatusSummaryRow = z.strictObject({
+  status: RequestStatus,
+  count: z.number().int().min(0),
+  totalAmount: Money,
+});
+export const ReportSummaryResponse = z.strictObject({
+  byStatus: z.array(StatusSummaryRow),
+  byProject: z.array(
+    z.strictObject({ projectId: Uuid, count: z.number().int().min(0), totalAmount: Money }),
+  ),
+  averageApprovalHours: z.number().min(0).nullable(),
+  overdueSteps: z.number().int().min(0),
+  budgetExceededCount: z.number().int().min(0),
+  quoteExceptionCount: z.number().int().min(0),
+  /** Transparency indicator for D-21 (ND-38). */
+  multiStepSamePersonCount: z.number().int().min(0),
+});
+
+// Notifications (N1)
+export const NotificationDto = z.strictObject({
+  id: Uuid,
+  type: z.string(),
+  title: z.string(),
+  link: z.string().nullable(),
+  priority: Priority,
+  readAt: IsoDateTime.nullable(),
+  createdAt: IsoDateTime,
+});
+export const IntegrationEventDto = z.strictObject({
+  eventId: Uuid,
+  eventType: z.string(),
+  status: z.enum(['PENDING', 'RETRYING', 'DISPATCHED', 'DEAD', 'EXPIRED']),
+  attempts: z.number().int().min(0),
+  lastError: z.string().nullable(),
+  createdAt: IsoDateTime,
+});
+export const AcknowledgeFailureRequest = z.strictObject({ note: Reason.optional() });
+
+// Settings (F2, §16.3): values are validated per key against the CFG defaults defined in F5.
+export const SettingKey = z.string().regex(/^CFG-\d{2}(\.[a-z_]+)?$/);
+export const UpdateSettingRequest = z.strictObject({ value: z.unknown(), reason: Reason });
+
+/** Request number of the record a component belongs to, used in links. */
+export const RequestRef = z.strictObject({ requestNo: RequestNo });

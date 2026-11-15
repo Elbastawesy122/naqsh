@@ -1,0 +1,78 @@
+// Notifications and integration (spec §12, §15.2). Module: apps/api/src/modules/notifications (N1, N2).
+
+enum DeliveryChannel {
+  EMAIL
+
+  @@map("delivery_channel")
+}
+
+enum DeliveryStatus {
+  CLAIMED
+  SENT
+  FAILED
+
+  @@map("delivery_status")
+}
+
+/// In-app notifications, written by the backend in the business transaction (never via n8n).
+model Notification {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  type      String
+  title     String
+  link      String?
+  priority  Priority  @default(NORMAL)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+/// Delivery claims from WF-01 before each message (§12.7). A second claim for the same
+/// (delivery_key, recipient, channel) gets "already_sent".
+model NotificationDelivery {
+  id                String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  deliveryKey       String          @map("delivery_key")
+  recipient         String
+  channel           DeliveryChannel
+  status            DeliveryStatus  @default(CLAIMED)
+  providerMessageId String?         @map("provider_message_id")
+  lastError         String?         @map("last_error")
+  claimedAt         DateTime        @default(now()) @map("claimed_at") @db.Timestamptz(3)
+  completedAt       DateTime?       @map("completed_at") @db.Timestamptz(3)
+
+  @@unique([deliveryKey, recipient, channel])
+  @@map("notification_deliveries")
+}
+
+/// Service keys for n8n (only a hash is stored). Scopes are validated against the contracts.
+model IntegrationClient {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name      String    @unique
+  keyHash   String    @unique @map("key_hash")
+  scopes    String[]
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("integration_clients")
+}
+
+model WorkflowFailure {
+  id               String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  workflowName     String    @map("workflow_name")
+  executionId      String    @map("execution_id")
+  failedNode       String?   @map("failed_node")
+  errorMessage     String    @map("error_message")
+  occurredAt       DateTime  @map("occurred_at") @db.Timestamptz(3)
+  acknowledgedById String?   @map("acknowledged_by") @db.Uuid
+  acknowledgedAt   DateTime? @map("acknowledged_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  acknowledgedBy User? @relation(fields: [acknowledgedById], references: [id], onDelete: Restrict)
+
+  @@unique([workflowName, executionId])
+  @@map("workflow_failures")
+}
