@@ -73,12 +73,15 @@ afterAll(async () => {
   await database.drop();
 });
 
-describe('migration 0001', () => {
-  it('is recorded as applied, and re-running deploy applies nothing', async () => {
+describe('migrations on a clean database', () => {
+  it('are recorded as applied in order, and re-running deploy applies nothing', async () => {
     const { rows } = await sql.query<{ migration_name: string; finished: boolean }>(
-      'SELECT migration_name, finished_at IS NOT NULL AS finished FROM _prisma_migrations',
+      'SELECT migration_name, finished_at IS NOT NULL AS finished FROM _prisma_migrations ORDER BY migration_name',
     );
-    expect(rows).toEqual([{ migration_name: '0001_init', finished: true }]);
+    expect(rows).toEqual([
+      { migration_name: '0001_init', finished: true },
+      { migration_name: '0002_restrict_app_delete', finished: true },
+    ]);
     const again = prisma(['migrate', 'deploy'], database.url);
     expect(again.status).toBe(0);
     expect(again.output).toMatch(/No pending migrations/i);

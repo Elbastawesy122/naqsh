@@ -8,24 +8,25 @@
 
 ## Layout
 
-| Path                     | Content                                                                                                                           |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `schema/schema.prisma`   | Generator (`prisma-client`, output `src/generated/prisma`, git-ignored) and datasource                                            |
-| `schema/<module>.prisma` | One file per module: auth, core, projects, suppliers, requests, approvals, delegations, attachments, audit, notifications, legacy |
-| `migrations/0001_init/`  | Generated DDL, then hand-written SQL: roles and grants, append-only `audit_logs`, partial indexes, CHECKs, triggers               |
-| `factories/`             | Synthetic test-data factories (ND-36) used by every phase's tests                                                                 |
-| `__tests__/*.db.test.ts` | Migration and constraint tests on a throwaway PostgreSQL 18 database                                                              |
-| `../prisma.config.ts`    | Prisma CLI config; `DATABASE_URL` from the environment only                                                                       |
+| Path                                   | Content                                                                                                                                      |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schema/schema.prisma`                 | Generator (`prisma-client`, output `src/generated/prisma`, git-ignored) and datasource                                                       |
+| `schema/<module>.prisma`               | One file per module: auth, core, projects, suppliers, requests, approvals, delegations, attachments, audit, notifications, legacy            |
+| `migrations/0001_init/`                | Generated DDL, then hand-written SQL: roles and grants, append-only `audit_logs`, partial indexes, CHECKs, triggers                          |
+| `migrations/0002_restrict_app_delete/` | Revokes DELETE from `naqsh_app` on records kept forever; items deletable only while the request is editable (`docs/domain-contracts.md` §4a) |
+| `factories/`                           | Synthetic test-data factories (ND-36) used by every phase's tests                                                                            |
+| `__tests__/*.db.test.ts`               | Migration and constraint tests on a throwaway PostgreSQL 18 database                                                                         |
+| `../prisma.config.ts`                  | Prisma CLI config; `DATABASE_URL` from the environment only                                                                                  |
 
 All §15.2 tables are here except the AI tables (`ai_settings`, `ai_suggestions`, `ai_runs`), which get their own migration in AI1.
 
 ## Database roles (T-06, §11.3, §18.1)
 
-| Role                      | How it exists                                                                                                                | Privileges                                                                                                                                                                             |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| migrator (database owner) | Per environment, out of band (I4 for production). Runs `prisma migrate deploy`. Needs `CREATEROLE` the first time            | Owns every table                                                                                                                                                                       |
-| `naqsh_app` (group role)  | Created by migration 0001, `NOLOGIN`, not superuser                                                                          | `SELECT, INSERT, UPDATE, DELETE` on business tables; **`INSERT, SELECT` only on `audit_logs`**; `SELECT, INSERT` only on `import_batches`, `legacy_*`; nothing on `_prisma_migrations` |
-| API login role            | Per environment, out of band: `CREATE ROLE <name> LOGIN PASSWORD '…' IN ROLE naqsh_app` (password in Railway variables only) | Inherits `naqsh_app`                                                                                                                                                                   |
+| Role                      | How it exists                                                                                                                | Privileges                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| migrator (database owner) | Per environment, out of band (I4 for production). Runs `prisma migrate deploy`. Needs `CREATEROLE` the first time            | Owns every table                                                                                                                                                                                                                                                                                                                                                  |
+| `naqsh_app` (group role)  | Created by migration 0001, `NOLOGIN`, not superuser                                                                          | `SELECT, INSERT, UPDATE, DELETE` on business tables, **without DELETE** on users, projects, suppliers, purchase requests, approval cycles/steps, attachments, delegations (+ projects), admin requests and review flags (0002); **`INSERT, SELECT` only on `audit_logs`**; `SELECT, INSERT` only on `import_batches`, `legacy_*`; nothing on `_prisma_migrations` |
+| API login role            | Per environment, out of band: `CREATE ROLE <name> LOGIN PASSWORD '…' IN ROLE naqsh_app` (password in Railway variables only) | Inherits `naqsh_app`                                                                                                                                                                                                                                                                                                                                              |
 
 No password or connection string is ever committed. Later migrations grant explicitly on every new table (there are no default privileges), so a missing grant fails in tests instead of silently widening access.
 
