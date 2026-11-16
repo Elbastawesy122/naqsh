@@ -204,3 +204,11 @@ export async function fetchSession(): Promise<Session> {
     throw error;
   }
 }
+
+/**
+ * Adopts a session returned by an MFA step (F3: the MFA endpoints answer with `MeResponse`): keeps
+ * its CSRF token in memory so the next state-changing call doesn't need a `/api/auth/me` round trip.
+ */
+export function adoptSession(session: Session): void {
+  setCsrfToken(session.csrfToken);
+}

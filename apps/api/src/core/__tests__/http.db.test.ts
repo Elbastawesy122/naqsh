@@ -11,7 +11,13 @@ import { CORRELATION_HEADER } from '../context.js';
 import { ORIGIN_SECRET_HEADER } from '../http/security.js';
 import { coreRoutes } from '../routes/core.routes.js';
 import { createTestSession } from '../testing/test-sessions.js';
-import { type CoreTestEnv, ORIGIN_SECRET, setupCoreDatabase } from './support/core-db.js';
+import { csrfTokenFor } from '../http/csrf.js';
+import {
+  APP_ORIGIN,
+  type CoreTestEnv,
+  ORIGIN_SECRET,
+  setupCoreDatabase,
+} from './support/core-db.js';
 
 let env: CoreTestEnv;
 let app: Express;
@@ -27,12 +33,15 @@ afterAll(async () => {
 
 const MINUTE = 60_000;
 const api = (target: Express = app) => ({
-  get: (path: string) => request(target).get(path).set(ORIGIN_SECRET_HEADER, ORIGIN_SECRET),
-  patch: (path: string) => request(target).patch(path).set(ORIGIN_SECRET_HEADER, ORIGIN_SECRET),
+  get: (path: string) =>
+    request(target).get(path).set(ORIGIN_SECRET_HEADER, ORIGIN_SECRET).set('Origin', APP_ORIGIN),
+  patch: (path: string) =>
+    request(target).patch(path).set(ORIGIN_SECRET_HEADER, ORIGIN_SECRET).set('Origin', APP_ORIGIN),
   call: (method: string, path: string) =>
     request(target)
       [method.toLowerCase() as 'get' | 'post' | 'patch' | 'put' | 'delete'](path)
-      .set(ORIGIN_SECRET_HEADER, ORIGIN_SECRET),
+      .set(ORIGIN_SECRET_HEADER, ORIGIN_SECRET)
+      .set('Origin', APP_ORIGIN),
 });
 
 const expectError = (body: unknown, code: string) => {
@@ -41,9 +50,17 @@ const expectError = (body: unknown, code: string) => {
   return parsed;
 };
 
+/** Session cookie → its CSRF token (F3: state-changing calls of a full session carry it). */
+const csrfByCookie = new Map<string, string>();
+const headersFor = (cookie: string): Record<string, string> => {
+  const csrf = csrfByCookie.get(cookie);
+  return csrf ? { Cookie: cookie, 'X-CSRF-Token': csrf } : { Cookie: cookie };
+};
+
 const sessionFor = async (roles: Role[], options: { reauthAt?: Date | null } = {}) => {
   const user = await env.make.user({ roles });
   const session = await createTestSession(env.db, { userId: user.id, ...options });
+  csrfByCookie.set(session.cookie, csrfTokenFor(env.config.AUTH_SECRET, session.sessionId));
   return { user, cookie: session.cookie, sessionId: session.sessionId };
 };
 
@@ -59,7 +76,7 @@ describe('secret header (§14.4)', () => {
     const response = await request(app)
       .get('/api/settings')
       .set(ORIGIN_SECRET_HEADER, `${ORIGIN_SECRET}x`)
-      .set('Cookie', cookie);
+      .set(headersFor(cookie));
     expect(response.status).toBe(403);
   });
 
@@ -98,7 +115,7 @@ describe('health and common middleware', () => {
     const { cookie } = await sessionFor(['ADMIN'], { reauthAt: new Date() });
     const response = await api()
       .patch('/api/settings/CFG-09.reauth_window_minutes')
-      .set('Cookie', cookie)
+      .set(headersFor(cookie))
       .set('Content-Type', 'application/json')
       .send('{"value":');
     expect(response.status).toBe(400);
@@ -151,7 +168,7 @@ describe('temporary module routes (F2 acceptance: valid session required, then 5
     expect(anonymous.status).toBe(401);
     expectError(anonymous.body, 'UNAUTHENTICATED');
 
-    const authenticated = await api().call(method, path).set('Cookie', cookie);
+    const authenticated = await api().call(method, path).set(headersFor(cookie));
     expect(authenticated.status).toBe(501);
     expectError(authenticated.body, 'NOT_IMPLEMENTED');
   });
@@ -172,7 +189,7 @@ describe('session reading (§14.2, CFG-09)', () => {
     const user = await env.make.user();
     const before = new Date(Date.now() - 20 * MINUTE);
     const session = await createTestSession(env.db, { userId: user.id, lastActivityAt: before });
-    expect((await api().get(path).set('Cookie', session.cookie)).status).toBe(200);
+    expect((await api().get(path).set(headersFor(session.cookie))).status).toBe(200);
     const row = await env.db.session.findUniqueOrThrow({ where: { id: session.sessionId } });
     expect(row.lastActivityAt.getTime()).toBeGreaterThan(before.getTime() + 19 * MINUTE);
   });
@@ -183,7 +200,7 @@ describe('session reading (§14.2, CFG-09)', () => {
     ['a malformed token', 'naqsh_session=%%%'],
   ])('rejects %s', async (_name, cookie) => {
     const call = api().get(path);
-    const response = await (cookie ? call.set('Cookie', cookie) : call);
+    const response = await (cookie ? call.set(headersFor(cookie)) : call);
     expect(response.status).toBe(401);
   });
 
@@ -195,7 +212,7 @@ describe('session reading (§14.2, CFG-09)', () => {
   ])('rejects a session that is %s', async (_name, options) => {
     const user = await env.make.user();
     const session = await createTestSession(env.db, { userId: user.id, ...options });
-    const response = await api().get(path).set('Cookie', session.cookie);
+    const response = await api().get(path).set(headersFor(session.cookie));
     expect(response.status).toBe(401);
     expectError(response.body, 'UNAUTHENTICATED');
   });
@@ -204,7 +221,7 @@ describe('session reading (§14.2, CFG-09)', () => {
     const user = await env.make.user();
     const session = await createTestSession(env.db, { userId: user.id });
     await env.db.user.update({ where: { id: user.id }, data: { status: 'DISABLED' } });
-    expect((await api().get(path).set('Cookie', session.cookie)).status).toBe(401);
+    expect((await api().get(path).set(headersFor(session.cookie))).status).toBe(401);
   });
 
   it('reads the inactivity limit from app_settings', async () => {
@@ -215,7 +232,7 @@ describe('session reading (§14.2, CFG-09)', () => {
     });
     await env.db.appSetting.create({ data: { key: 'CFG-09.inactivity_minutes', value: 60 } });
     try {
-      expect((await api().get(path).set('Cookie', session.cookie)).status).toBe(200);
+      expect((await api().get(path).set(headersFor(session.cookie))).status).toBe(200);
     } finally {
       await env.db.appSetting.delete({ where: { key: 'CFG-09.inactivity_minutes' } });
     }
@@ -230,7 +247,7 @@ describe('permission table for F2 endpoints (every role)', () => {
   it.each(ROLES)('%s', async (role) => {
     const { cookie } = await sessionFor([role], { reauthAt: new Date() });
     const status = async (method: string, path: string, body?: object) =>
-      (await api().call(method, path).set('Cookie', cookie).send(body)).status;
+      (await api().call(method, path).set(headersFor(cookie)).send(body)).status;
 
     expect(await status('GET', '/api/lookups/projects')).toBe(200);
     expect(await status('GET', '/api/lookups/suppliers')).toBe(200);
@@ -260,7 +277,7 @@ describe('settings (§16.3): step-up and audit', () => {
       const { cookie } = await sessionFor(['ADMIN'], { reauthAt });
       const response = await api()
         .patch('/api/settings/CFG-09.reauth_window_minutes')
-        .set('Cookie', cookie)
+        .set(headersFor(cookie))
         .send({ value: 4, reason: 'needs step-up' });
       expect(response.status).toBe(401);
       expectError(response.body, 'REAUTH_REQUIRED');
@@ -269,7 +286,7 @@ describe('settings (§16.3): step-up and audit', () => {
 
   it('reading the settings does not need step-up', async () => {
     const { cookie } = await sessionFor(['ADMIN']);
-    const response = await api().get('/api/settings').set('Cookie', cookie);
+    const response = await api().get('/api/settings').set(headersFor(cookie));
     expect(response.status).toBe(200);
     const items = (
       response.body as { items: { key: string; value: unknown; isDefault: boolean }[] }
@@ -283,7 +300,7 @@ describe('settings (§16.3): step-up and audit', () => {
     const { user, cookie } = await sessionFor(['ADMIN'], { reauthAt: new Date() });
     const response = await api()
       .patch('/api/settings/CFG-09.reauth_window_minutes')
-      .set('Cookie', cookie)
+      .set(headersFor(cookie))
       .set(CORRELATION_HEADER, 'cor_settings_change')
       .send({ value: 4, reason: 'Board decision' });
     expect(response.status).toBe(200);
@@ -346,7 +363,7 @@ describe('settings (§16.3): step-up and audit', () => {
   ])('rejects %s without writing anything', async (_name, path, body, status, code) => {
     const { cookie } = await sessionFor(['ADMIN'], { reauthAt: new Date() });
     const auditBefore = await env.db.auditLog.count();
-    const response = await api().patch(path).set('Cookie', cookie).send(body);
+    const response = await api().patch(path).set(headersFor(cookie)).send(body);
     expect(response.status).toBe(status);
     expectError(response.body, code);
     expect(await env.db.auditLog.count()).toBe(auditBefore);
@@ -368,7 +385,7 @@ describe('lookups', () => {
 
     const ids = async (userId: string) => {
       const session = await createTestSession(env.db, { userId });
-      const response = await api().get('/api/lookups/projects').set('Cookie', session.cookie);
+      const response = await api().get('/api/lookups/projects').set(headersFor(session.cookie));
       expect(response.status).toBe(200);
       return (response.body as { items: { id: string; label: string }[] }).items.map(
         (item) => item.id,
@@ -388,7 +405,7 @@ describe('lookups', () => {
     const active = await env.make.supplier({ createdById: admin.id, status: 'ACTIVE' });
     const pending = await env.make.supplier({ createdById: admin.id, status: 'PENDING_APPROVAL' });
     const { cookie } = await sessionFor(['REQUESTER']);
-    const response = await api().get('/api/lookups/suppliers').set('Cookie', cookie);
+    const response = await api().get('/api/lookups/suppliers').set(headersFor(cookie));
     const items = (response.body as { items: { id: string }[] }).items.map((item) => item.id);
     expect(items).toContain(active.id);
     expect(items).not.toContain(pending.id);
@@ -396,7 +413,7 @@ describe('lookups', () => {
 
   it('users: id and name only, no email (ND-26)', async () => {
     const { cookie } = await sessionFor(['ADMIN']);
-    const response = await api().get('/api/lookups/users').set('Cookie', cookie);
+    const response = await api().get('/api/lookups/users').set(headersFor(cookie));
     expect(response.status).toBe(200);
     const items = (response.body as { items: Record<string, unknown>[] }).items;
     expect(items.length).toBeGreaterThan(0);

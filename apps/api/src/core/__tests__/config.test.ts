@@ -1,7 +1,15 @@
 import { loadConfig } from '../config.js';
 
 const SECRET = 'test-origin-secret-0123456789-abcdefghij';
-const valid = { DATABASE_URL: 'postgresql://app@127.0.0.1:5432/naqsh_dev', ORIGIN_SECRET: SECRET };
+const AUTH = 'test-auth-secret-0123456789-abcdefghijk';
+const TOTP_KEY = Buffer.alloc(32, 7).toString('base64');
+const valid = {
+  DATABASE_URL: 'postgresql://app@127.0.0.1:5432/naqsh_dev',
+  ORIGIN_SECRET: SECRET,
+  APP_ORIGINS: 'https://naqsh.example, https://second.example',
+  AUTH_SECRET: AUTH,
+  TOTP_ENCRYPTION_KEY: TOTP_KEY,
+};
 
 describe('loadConfig', () => {
   it('applies defaults', () => {
@@ -14,6 +22,14 @@ describe('loadConfig', () => {
       RATE_LIMIT_WINDOW_MS: 60_000,
       RATE_LIMIT_MAX: 300,
       SCHEDULER_ENABLED: false,
+      APP_ORIGINS: ['https://naqsh.example', 'https://second.example'],
+      AUTH_SECRET: AUTH,
+      TOTP_ENCRYPTION_KEY: TOTP_KEY,
+      INVITATION_TTL_HOURS: 72,
+      RESET_TTL_MINUTES: 60,
+      AUTH_RATE_LIMIT_WINDOW_MS: 900_000,
+      AUTH_RATE_LIMIT_PER_EMAIL: 10,
+      AUTH_RATE_LIMIT_PER_CLIENT: 30,
     });
   });
 
@@ -25,8 +41,19 @@ describe('loadConfig', () => {
   });
 
   it.each([
-    ['DATABASE_URL missing', { ORIGIN_SECRET: SECRET }, /DATABASE_URL/],
-    ['ORIGIN_SECRET missing', { DATABASE_URL: valid.DATABASE_URL }, /ORIGIN_SECRET/],
+    ['DATABASE_URL missing', { ...valid, DATABASE_URL: undefined }, /DATABASE_URL/],
+    [
+      'APP_ORIGINS with a path',
+      { ...valid, APP_ORIGINS: 'https://naqsh.example/app' },
+      /APP_ORIGINS/,
+    ],
+    ['AUTH_SECRET too short', { ...valid, AUTH_SECRET: 'short' }, /AUTH_SECRET/],
+    [
+      'TOTP key of the wrong size',
+      { ...valid, TOTP_ENCRYPTION_KEY: 'c2hvcnQ=' },
+      /TOTP_ENCRYPTION_KEY/,
+    ],
+    ['ORIGIN_SECRET missing', { ...valid, ORIGIN_SECRET: undefined }, /ORIGIN_SECRET/],
     ['ORIGIN_SECRET too short', { ...valid, ORIGIN_SECRET: 'short-secret-value' }, /ORIGIN_SECRET/],
     ['DATABASE_URL not postgres', { ...valid, DATABASE_URL: 'mysql://x' }, /DATABASE_URL/],
     ['bad NODE_ENV', { ...valid, NODE_ENV: 'staging' }, /NODE_ENV/],

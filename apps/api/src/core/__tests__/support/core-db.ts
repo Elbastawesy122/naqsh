@@ -22,6 +22,8 @@ import { createLogger } from '../../logger.js';
 import type { CoreDeps } from '../../routes/registry.js';
 
 export const ORIGIN_SECRET = `test-${randomBytes(24).toString('hex')}`;
+/** The browser-facing origin the tests send in `Origin` (APP_ORIGINS, F3 CSRF check). */
+export const APP_ORIGIN = 'https://naqsh.test';
 
 export interface CoreTestEnv {
   readonly database: TestDatabase;
@@ -65,6 +67,14 @@ export const setupCoreDatabase = async (): Promise<CoreTestEnv> => {
     RATE_LIMIT_WINDOW_MS: 60_000,
     RATE_LIMIT_MAX: 10_000,
     SCHEDULER_ENABLED: false,
+    APP_ORIGINS: [APP_ORIGIN],
+    AUTH_SECRET: `auth-${randomBytes(24).toString('hex')}`,
+    TOTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    INVITATION_TTL_HOURS: 72,
+    RESET_TTL_MINUTES: 60,
+    AUTH_RATE_LIMIT_WINDOW_MS: 15 * 60_000,
+    AUTH_RATE_LIMIT_PER_EMAIL: 10_000,
+    AUTH_RATE_LIMIT_PER_CLIENT: 10_000,
   };
   const logger = createLogger('silent');
 

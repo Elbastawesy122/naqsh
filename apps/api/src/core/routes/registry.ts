@@ -6,6 +6,7 @@
 // - Every other /api endpoint: a temporary route that requires a valid (MFA) session and answers
 //   501 NOT_IMPLEMENTED until its phase replaces it (F2 acceptance criterion).
 // - /integrations/v1 endpoints are not mounted here: N1 mounts them with service-key auth (§12.6).
+// - CSRF (F3, §14.4): state-changing calls on a full session must carry the session-bound token.
 import * as contracts from '@naqsh/contracts';
 import { type Access, API_CATALOG, type Endpoint, requiresStepUp } from '@naqsh/contracts';
 import { type Request, type Response, Router } from 'express';
@@ -19,6 +20,7 @@ import {
   SESSION_COOKIE,
 } from '../auth/session.js';
 import type { Config } from '../config.js';
+import { assertCsrfToken, isStateChanging } from '../http/csrf.js';
 import { type RequestContext, requestContext } from '../context.js';
 import type { Db } from '../db/client.js';
 import { AppError, parseOrThrow } from '../errors.js';
@@ -138,6 +140,11 @@ const mount = (
     const context = requestContext(req);
     const session = await authorize(deps, req, guarded, now);
     if (session) context.session = session;
+    // CSRF token on every state-changing call of a full (MFA-complete) session (§14.4). Public and
+    // pre-MFA calls rely on the Origin check (originGuard) and SameSite=Lax.
+    if (session?.mfaVerified && access.kind !== 'pre_mfa' && isStateChanging(req.method)) {
+      assertCsrfToken(req, deps.config.AUTH_SECRET, session.sessionId);
+    }
     const body = bodySchema ? parseOrThrow(bodySchema, req.body) : undefined;
     await handler({ req, res, deps, context, session, body, now });
   });

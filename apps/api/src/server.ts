@@ -5,6 +5,7 @@ import { loadConfig } from './core/config.js';
 import { assertApplicationRole, createDbClient, inspectDatabaseRole } from './core/db/client.js';
 import { createLogger, errorFields } from './core/logger.js';
 import { createScheduler } from './core/scheduler/scheduler.js';
+import { createAuthModule } from './modules/auth/index.js';
 
 const main = async () => {
   const config = loadConfig(process.env);
@@ -17,7 +18,12 @@ const main = async () => {
   // Jobs are registered here by the phases that own them (N1, N2, D3). F2 registers none.
   if (config.SCHEDULER_ENABLED) scheduler.start();
 
-  const app = createApp({ db, config, logger, now: () => new Date() });
+  const core = { db, config, logger, now: () => new Date() };
+  const auth = createAuthModule(core);
+  if (!auth.deps.mailer.enabled) {
+    logger.warn('auth email disabled: RESEND_API_KEY / MAIL_FROM not set (ND-21 fallback)');
+  }
+  const app = createApp(core, { routes: [...auth.routes] });
   const server = app.listen(config.PORT, () => {
     logger.info('API listening', { port: config.PORT, databaseRole: role.role });
   });

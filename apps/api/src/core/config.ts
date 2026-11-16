@@ -27,6 +27,56 @@ export const ConfigSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(300),
   /** Starts the in-process scheduler (§16.2). Off for one-off commands and tests. */
   SCHEDULER_ENABLED: booleanFlag,
+
+  // --- F3 authentication (§14.2, §14.4, §14.5) ---
+  /**
+   * The browser-facing origin (the Vercel URL, §14.4). Used for the CSRF Origin check and to build
+   * the links in invitation and reset emails. Comma-separated to allow a second origin (e.g. a
+   * custom domain later); the first one is used for links.
+   */
+  APP_ORIGINS: z
+    .string()
+    .min(1)
+    .transform((value) =>
+      value
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter((origin) => origin !== ''),
+    )
+    .pipe(
+      z
+        .array(
+          z.url().refine((origin) => new URL(origin).origin === origin, 'must be a bare origin'),
+        )
+        .min(1),
+    ),
+  /** HMAC key for session-bound CSRF tokens and hashed email OTPs (domain-separated). */
+  AUTH_SECRET: z.string().min(32, 'AUTH_SECRET must be at least 32 characters'),
+  /** AES-256-GCM key for TOTP secrets at rest: base64 of exactly 32 bytes (§14.5 separate key). */
+  TOTP_ENCRYPTION_KEY: z
+    .string()
+    .refine(
+      (value) => Buffer.from(value, 'base64').length === 32,
+      'TOTP_ENCRYPTION_KEY must be base64 of 32 bytes',
+    ),
+  /** Resend API key (D-49). Optional: without it, auth emails are not sent (ND-21 fallback). */
+  RESEND_API_KEY: z.string().min(1).optional(),
+  /** Sender address for auth emails, e.g. `Naqsh <no-reply@mail.example.com>` (EX-08). */
+  MAIL_FROM: z.string().min(3).optional(),
+  /** Validity of an invitation link (hours) and a password-reset link (minutes). */
+  INVITATION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(72),
+  RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(1440).default(60),
+  /**
+   * Stricter limits on login, OTP and recovery (§14.2, CFG-10; in memory only, D-42). §16.3 gives
+   * no numbers yet, so these defaults are operational values pending owner confirmation.
+   */
+  AUTH_RATE_LIMIT_WINDOW_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .default(15 * 60_000),
+  AUTH_RATE_LIMIT_PER_EMAIL: z.coerce.number().int().min(1).default(10),
+  AUTH_RATE_LIMIT_PER_CLIENT: z.coerce.number().int().min(1).default(30),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

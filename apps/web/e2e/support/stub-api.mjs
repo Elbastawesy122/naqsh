@@ -85,7 +85,9 @@ const server = createServer(async (req, res) => {
 
   const session = sessionOf(req);
   const stateChanging = !['GET', 'HEAD', 'OPTIONS'].includes(req.method ?? 'GET');
-  if (stateChanging && url.pathname !== '/api/auth/login') {
+  // Like the real API (F3): login and the pre-MFA steps carry no CSRF token yet.
+  const preMfa = url.pathname === '/api/auth/login' || url.pathname.startsWith('/api/auth/mfa/');
+  if (stateChanging && !preMfa) {
     if (session === undefined) return fail(res, 401, 'UNAUTHENTICATED');
     if (req.headers['x-csrf-token'] !== CSRF_TOKEN) return fail(res, 403, 'CSRF_INVALID');
   }
@@ -116,6 +118,54 @@ const server = createServer(async (req, res) => {
           session: { expiresAt: '2099-01-01T00:00:00Z', reauthValidUntil: null },
         },
         headers,
+      );
+    }
+
+    case '/api/auth/login': {
+      let parsed;
+      try {
+        parsed = JSON.parse(body);
+      } catch {
+        parsed = {};
+      }
+      if (parsed.password !== 'correct-password-123') {
+        return fail(res, 401, 'UNAUTHENTICATED');
+      }
+      const id = `pre${String(Date.now())}`;
+      return send(
+        res,
+        200,
+        { mfaRequired: true, methods: ['TOTP', 'EMAIL_OTP'], totpEnrolled: true },
+        { 'set-cookie': `${SESSION_COOKIE}=${id}; HttpOnly; SameSite=Lax; Path=/` },
+      );
+    }
+
+    case '/api/auth/mfa/totp/verify': {
+      let code;
+      try {
+        code = JSON.parse(body).code;
+      } catch {
+        code = undefined;
+      }
+      if (code !== VALID_CODE) {
+        return fail(res, 400, 'VALIDATION_FAILED', [{ path: 'code', message: 'الرمز غير صحيح.' }]);
+      }
+      return send(
+        res,
+        200,
+        {
+          user: {
+            id: '0193a3a0-0000-7000-8000-000000000001',
+            email: 'e2e.user@example.test',
+            fullName: 'مستخدم الاختبار',
+            roles: ['REQUESTER', 'PROJECT_MANAGER'],
+          },
+          csrfToken: CSRF_TOKEN,
+          session: { expiresAt: '2099-01-01T00:00:00Z', reauthValidUntil: '2099-01-01T00:00:00Z' },
+        },
+        {
+          'set-cookie': `${SESSION_COOKIE}=full${String(Date.now())}; HttpOnly; SameSite=Lax; Path=/`,
+        },
       );
     }
 

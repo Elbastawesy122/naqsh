@@ -11,7 +11,7 @@ import { ReauthProvider } from '@/components/ui/reauth-dialog';
 import { registerApiHandlers } from '@/lib/api';
 import '@/lib/forms/zod-locale';
 import { makeQueryClient } from '@/lib/query/query-client';
-import { LOGIN_PATH, loginUrl } from '@/lib/routes';
+import { isPublicPath, loginUrl } from '@/lib/routes';
 
 function UnauthenticatedRedirect() {
   const router = useRouter();
@@ -20,7 +20,7 @@ function UnauthenticatedRedirect() {
     return registerApiHandlers({
       onUnauthenticated: () => {
         const { pathname, search } = window.location;
-        if (redirecting || pathname === LOGIN_PATH) return;
+        if (redirecting || isPublicPath(pathname)) return;
         redirecting = true;
         router.replace(loginUrl(`${pathname}${search}`));
       },

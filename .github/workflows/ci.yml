@@ -55,6 +55,19 @@ jobs:
       - name: Tests (package smoke tests and repository guardrails)
         run: pnpm test
 
+      # Added in F3: the API bundle (server and the first-admin command) must build, and the server
+      # must refuse to start without configuration (it names missing keys, never values).
+      - name: API build (esbuild) and startup guard
+        run: |
+          pnpm --filter @naqsh/api build
+          set +e
+          output=$(env -i PATH="$PATH" node apps/api/dist/server.js 2>&1)
+          status=$?
+          set -e
+          echo "$output"
+          test "$status" -eq 1
+          echo "$output" | grep -q 'Invalid API configuration'
+
       - name: n8n workflow files check
         run: pnpm check:n8n-workflows
 

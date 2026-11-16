@@ -214,3 +214,39 @@ test.describe('API client through the same-origin proxy', () => {
     await expect(page.getByTestId('api-result')).toContainText('REAUTH_REQUIRED');
   });
 });
+
+test.describe('sign-in (F3)', () => {
+  test('password, then authenticator code, then the home page', async ({ page }) => {
+    await page.goto('/login?next=%2F');
+    const card = page.getByTestId('login-password');
+    await card.getByLabel('البريد الإلكتروني').fill('e2e.user@example.test');
+    await card.getByLabel('كلمة المرور').fill('wrong-password-000');
+    await card.getByRole('button', { name: 'متابعة' }).click();
+    await expect(card).toContainText('البريد أو كلمة المرور غير صحيحة.');
+    expect(page.url()).toContain('/login'); // no redirect loop on the sign-in page
+
+    await card.getByLabel('كلمة المرور').fill('correct-password-123');
+    await card.getByRole('button', { name: 'متابعة' }).click();
+    const totp = page.getByTestId('login-totp');
+    await expect(totp).toBeVisible();
+    await snap(page, 'rtl-login-totp', false);
+
+    await totp.getByLabel('رمز التحقق').fill('000000');
+    await totp.getByRole('button', { name: 'تحقق' }).click();
+    await expect(totp).toContainText('الرمز غير صحيح.');
+
+    await totp.getByLabel('رمز التحقق').fill('123456');
+    await totp.getByRole('button', { name: 'تحقق' }).click();
+    await expect(page.getByTestId('welcome')).toContainText('مستخدم الاختبار');
+    expect(new URL(page.url()).pathname).toBe('/');
+
+    const log = await stubLog(page.request);
+    const login = log.find((entry) => entry.path === '/api/auth/login');
+    expect(login).toMatchObject({ method: 'POST', secretOk: true });
+  });
+
+  test('an invitation link without its token is refused on the page', async ({ page }) => {
+    await page.goto('/invite');
+    await expect(page.getByTestId('link-invalid')).toContainText('الرابط غير صالح');
+  });
+});

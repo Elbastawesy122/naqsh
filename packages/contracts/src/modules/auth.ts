@@ -18,6 +18,11 @@ export const LoginResponse = z.strictObject({
   /** Password accepted; the session is not usable until MFA completes. */
   mfaRequired: z.literal(true),
   methods: z.array(z.enum(['TOTP', 'EMAIL_OTP'])).min(1),
+  /**
+   * False until the user has confirmed an authenticator (invitation just accepted, or MFA being
+   * recovered): the client must run the enrollment step, and EMAIL_OTP is not offered (D-39).
+   */
+  totpEnrolled: z.boolean(),
 });
 
 export const TotpVerifyRequest = z.strictObject({ code: Otp });
