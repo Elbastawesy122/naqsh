@@ -51,6 +51,7 @@ Every endpoint has an owner phase and an access rule. Permission checks are laye
 | POST | `/api/admin-requests` | A1 | auth | `admin_requests.create` |  | `CreateAdminRequest` | `AdminRequestDto` | Request a sensitive role grant or a project reactivation |
 | POST | `/api/admin-requests/{id}/approve` | A1 | auth | `admin_requests.decide` | yes | `DecideAdminRequest` | `AdminRequestDto` | Approve (not the requester or beneficiary) |
 | POST | `/api/admin-requests/{id}/reject` | A1 | auth | `admin_requests.decide` | yes | `RejectAdminRequest` | `AdminRequestDto` | Reject with a reason |
+| GET | `/api/lookups/project-managers` | A2 | projects | `projects.assign_managers` |  |  | `LookupResponse` | ACTIVE holders of the PM role, for assigning project managers (D-26) |
 | GET | `/api/projects` | A2 | projects | `projects.read` |  |  | `ProjectDto` | List projects within scope |
 | GET | `/api/projects/{projectId}` | A2 | projects | `projects.read` |  |  | `ProjectDto` | Project details |
 | POST | `/api/projects` | A2 | projects | `projects.manage` |  | `CreateProjectRequest` | `ProjectDto` | Create a project |
@@ -116,7 +117,7 @@ Every endpoint has an owner phase and an access rule. Permission checks are laye
 | GET | `/integrations/v1/exceptions` | N2 | notifications | n8n key, scope `exceptions:read` |  |  | `ExceptionsResponse` | Open exceptions for WF-03 |
 | POST | `/integrations/v1/failures` | N2 | notifications | n8n key, scope `failures:write` |  | `WorkflowFailureRequest` | `WorkflowFailureResponse` | Record a workflow failure from WF-04 |
 
-Total: 94 endpoints. AI endpoints are added in AI1.
+Total: 95 endpoints. AI endpoints are added in AI1.
 
 ## Permission catalog (eight roles, §4.2, §8.2)
 

@@ -27,6 +27,12 @@ const AREAS: readonly {
     permission: 'admin_requests.read',
   },
   {
+    href: '/admin/departments',
+    title: 'الأقسام',
+    description: 'القائمة المرجعية للأقسام (EX-05).',
+    permission: 'projects.manage',
+  },
+  {
     href: '/admin/settings',
     title: 'الإعدادات',
     description: 'القيم القابلة للضبط CFG-02 إلى CFG-15.',

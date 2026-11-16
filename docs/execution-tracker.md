@@ -17,8 +17,8 @@ Columns: _Impl_ = implemented, _Local_ = tested locally, _CI_ = verified in CI, 
 | F4  | Frontend Foundation                   | F1                | Done         | #5, #6    | ✔    | ✔     | ✔       | —        | —    | Deployment acceptance moved to the Deployment step (owner)   |
 | F5  | Business Rules & Policy Engine        | F1                | Done         | #3        | ✔    | ✔     | ✔       | —        | —    | A4 deferred to C1                                            |
 | F3  | Authentication & MFA                  | F2, F4            | Done         | #8        | ✔    | ✔     | ✔       | —        | —    | `docs/auth.md`. T-05 needs a deployment                      |
-| A1  | Users, Roles & Governance             | F3                | In PR        | (this PR) | ✔    | ✔     | pending | —        | —    | `docs/users-governance.md`. Sensitive-role revocation: OD-5  |
-| A2  | Projects & Suppliers                  | F3                | Next         |           |      |       |         |          |      |                                                              |
+| A1  | Users, Roles & Governance             | F3                | Done         | #9        | ✔    | ✔     | ✔       | —        | —    | `docs/users-governance.md`. Sensitive-role revocation: OD-5  |
+| A2  | Projects & Suppliers                  | F3                | In PR        | (this PR) | ✔    | ✔     | pending | —        | —    | `docs/projects-suppliers.md`                                 |
 | B1  | Purchase Requests & Review Flags      | F3, F5            | Ready        |           |      |       |         |          |      |                                                              |
 | B2  | Attachments & File Security           | F3                | Ready        |           |      |       |         |          |      | Production upload acceptance needs **T-05**                  |
 | C1  | Approval Workflow                     | F3, F5            | **Blocked**  |           |      |       |         |          |      | Owner decision **A4** must be documented first               |
@@ -86,3 +86,4 @@ Columns: _Impl_ = implemented, _Local_ = tested locally, _CI_ = verified in CI, 
 | ---------- | -------------------------------------------------------------------------------------- |
 | 2026-11-16 | Tracker created with F3. F3 implemented (`docs/auth.md`); CI gains the API build step. |
 | 2026-11-16 | F3 merged (#8, `4355c9f`). A1 implemented (`docs/users-governance.md`).                |
+| 2026-11-17 | A1 merged (#9, `a53d165`). A2 implemented (`docs/projects-suppliers.md`).              |
