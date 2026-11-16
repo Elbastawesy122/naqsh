@@ -14,18 +14,7 @@ Procurement management system: purchase requests, approvals under `FIN-POL-007`,
 
 ## Status
 
-The live, per-phase status (implemented, tested, CI, deployed) is in [`docs/execution-tracker.md`](docs/execution-tracker.md).
-
-| Phase                                      | State                                                             |
-| ------------------------------------------ | ----------------------------------------------------------------- |
-| R0: Readiness Gate                         | Done ([`docs/readiness.md`](docs/readiness.md))                   |
-| F0: Repository & Engineering Baseline      | Done (PR #1)                                                      |
-| F1: Domain Model & Shared Contracts        | Done (PR #2)                                                      |
-| F2: Backend Core                           | Done (PRs #4, #7; [`docs/backend-core.md`](docs/backend-core.md)) |
-| F4: Frontend Foundation                    | Done (PRs #5, #6)                                                 |
-| F5: Business Rules & Policy Engine         | Done (PR #3)                                                      |
-| F3: Authentication & MFA                   | In review ([`docs/auth.md`](docs/auth.md))                        |
-| Group 2, n8n, AI, hardening and deployment | See the tracker                                                   |
+Per-phase status (implemented, tested, CI, deployed), open owner decisions and external inputs are tracked in one place: [`docs/execution-tracker.md`](docs/execution-tracker.md).
 
 ## Quick start (Windows, no Docker)
 
