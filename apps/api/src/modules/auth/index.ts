@@ -1,6 +1,7 @@
 // Auth module (F3; A1 adds users and governance). Public surface for server.ts and other modules.
 import type { Config, CoreDeps, RouteImplementation } from '../../core/index.js';
 import { createAuthRoutes } from './auth.routes.js';
+import { createUserRoutes } from './users.routes.js';
 import type { AuthServiceDeps } from './auth.service.js';
 import { createSecretBox } from './crypto/secrets.js';
 import { createDisabledMailer, createResendMailer, type Mailer } from './mail.js';
@@ -40,5 +41,5 @@ export const createAuthModule = (
     }),
     secretBox: createSecretBox(core.config.TOTP_ENCRYPTION_KEY),
   };
-  return { deps, routes: createAuthRoutes(deps) };
+  return { deps, routes: [...createAuthRoutes(deps), ...createUserRoutes(deps)] };
 };

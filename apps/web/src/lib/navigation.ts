@@ -97,7 +97,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'الإدارة',
     href: '/admin',
     anyOf: ['users.manage', 'admin_requests.read', 'settings.manage', 'integration.manage'],
-    available: false,
+    available: true,
     phase: 'A1',
   },
 ];

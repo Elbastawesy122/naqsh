@@ -9,6 +9,7 @@ Procurement management system: purchase requests, approvals under `FIN-POL-007`,
 - **Engineering baseline (F0):** [`docs/engineering-baseline.md`](docs/engineering-baseline.md)
 - **Execution tracker (all phases, blockers):** [`docs/execution-tracker.md`](docs/execution-tracker.md)
 - **Authentication & MFA (F3):** [`docs/auth.md`](docs/auth.md)
+- **Users, roles & governance (A1):** [`docs/users-governance.md`](docs/users-governance.md)
 - **Domain model and contracts (F1):** [`docs/domain-contracts.md`](docs/domain-contracts.md), [`docs/api-catalog.md`](docs/api-catalog.md), [`docs/events-catalog.md`](docs/events-catalog.md)
 
 ## Status

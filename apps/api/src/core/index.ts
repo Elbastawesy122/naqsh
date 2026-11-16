@@ -24,7 +24,16 @@ export { SESSION_COOKIE, hashSessionToken, type AuthSession } from './auth/sessi
 export { CSRF_HEADER, csrfTokenFor } from './http/csrf.js';
 export { ORIGIN_SECRET_HEADER } from './http/security.js';
 export { requestContext, type RequestContext } from './context.js';
-export { createAdminRequest, decideAdminRequest } from './admin-requests/admin-requests.js';
+export {
+  createAdminRequest,
+  decideAdminRequest,
+  type AdminRequestRecord,
+} from './admin-requests/admin-requests.js';
+export {
+  activeUsersWithRoles,
+  notifyUsers,
+  type NotificationInput,
+} from './notifications/notify.js';
 export { getSetting, getSettings } from './settings/settings.service.js';
 export { SETTINGS, type SettingKey, type SettingValue } from './settings/definitions.js';
 export { createScheduler, type JobDefinition, type Scheduler } from './scheduler/scheduler.js';
