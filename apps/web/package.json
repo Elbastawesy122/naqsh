@@ -6,15 +6,39 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json",
-    "test": "jest --config jest.config.mjs"
+    "dev": "next dev --webpack --port 3000",
+    "build": "next build --webpack",
+    "start": "next start",
+    "typecheck": "next typegen && tsc -p tsconfig.json",
+    "test": "jest --config jest.config.mjs",
+    "test:e2e": "playwright test",
+    "test:e2e:deployed": "playwright test --config playwright.deployed.config.ts"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "5.9.2",
+    "@naqsh/contracts": "workspace:*",
+    "@tanstack/react-query": "5.105.1",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "next": "16.4.3",
+    "radix-ui": "1.8.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.91.0",
+    "tailwind-merge": "3.7.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.64.1",
     "@swc/core": "catalog:",
     "@swc/jest": "catalog:",
+    "@tailwindcss/postcss": "4.3.3",
     "@types/jest": "catalog:",
     "@types/node": "catalog:",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
     "jest": "catalog:",
+    "tailwindcss": "4.3.3",
     "typescript": "catalog:"
   }
 }
