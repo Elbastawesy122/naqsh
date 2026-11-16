@@ -185,7 +185,7 @@ Local checks only. They prove the build and the proxy, CSP and RTL behaviour aga
 | `pnpm install --frozen-lockfile`                   | Passed                                                                                                                    |
 | `pnpm --filter @naqsh/web build` (webpack)         | Passed: compiled, TypeScript checked, 3 dynamic routes + proxy                                                            |
 | Client bundle scan (`.next/static`, 52 files)      | No secret, no `NAQSH_*` variable name, no proxy or CSP code                                                               |
-| Playwright `production` project (9 tests)          | 9 passed                                                                                                                  |
+| Playwright `production` project (8 tests)          | 8 passed                                                                                                                  |
 | Playwright `preview` project (2 tests)             | 2 passed with `--timeout=120000` (at 30 s the shell test timed out while static files loaded slowly on this machine)      |
 | Playwright `local` project (11 tests, screenshots) | 11 passed; RTL screenshots reviewed (shell desktop and mobile, table, pagination, dialog, sheet, dropdown, select, forms) |
 

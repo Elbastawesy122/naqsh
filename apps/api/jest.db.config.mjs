@@ -6,7 +6,11 @@
 export default {
   displayName: '@naqsh/api (database)',
   testEnvironment: 'node',
-  testMatch: ['<rootDir>/prisma/__tests__/**/*.db.test.ts'],
+  // F1 schema tests, plus the F2 core integration tests (src/**/__tests__/*.db.test.ts).
+  testMatch: [
+    '<rootDir>/prisma/__tests__/**/*.db.test.ts',
+    '<rootDir>/src/**/__tests__/**/*.db.test.ts',
+  ],
   extensionsToTreatAsEsm: ['.ts'],
   transform: {
     '^.+\\.ts$': [
