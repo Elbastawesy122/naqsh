@@ -6,8 +6,14 @@ import { parseEvent } from '@naqsh/contracts';
 import { createAdminRequest, decideAdminRequest } from '../admin-requests/admin-requests.js';
 import { computeAuditHash, type JsonValue } from '../audit/hash.js';
 import { verifyAuditChain } from '../audit/verify.js';
-import { writeAudit } from '../audit/writer.js';
-import { assertApplicationRole, createDbClient, inspectDatabaseRole } from '../db/client.js';
+import { AuditIsolationError, writeAudit } from '../audit/writer.js';
+import {
+  assertApplicationRole,
+  createDbClient,
+  inspectDatabaseRole,
+  Prisma,
+  type Tx,
+} from '../db/client.js';
 import { withTransaction } from '../db/transaction.js';
 import { AppError } from '../errors.js';
 import { createLogger } from '../logger.js';
@@ -122,6 +128,82 @@ describe('audit writer and hash chain (§11.3 layer 3)', () => {
     const middle = rows[Math.floor(rows.length / 2)]?.seq ?? 1n;
     const result = await verifyAuditChain(env.db, { fromSeq: middle, batchSize: 4 });
     expect(result).toMatchObject({ valid: true, checkedFromSeq: middle.toString() });
+  });
+
+  describe('transaction isolation (only READ COMMITTED keeps the chain linear)', () => {
+    /** The isolation level PostgreSQL actually reports inside the transaction. */
+    const levelOf = async (tx: Tx) =>
+      (
+        await tx.$queryRaw<{ level: string }[]>`
+          SELECT current_setting('transaction_isolation') AS level`
+      )[0]?.level;
+    const lastEntry = () =>
+      env.db.auditLog.findFirst({ orderBy: { seq: 'desc' }, select: { seq: true, hash: true } });
+
+    it('READ COMMITTED: writes the entry with the business change, and the chain verifies', async () => {
+      const previous = await lastEntry();
+      const name = 'Isolation RC department';
+      const written = await withTransaction(
+        env.db,
+        async (tx) => {
+          expect(await levelOf(tx)).toBe('read committed');
+          await tx.department.create({ data: { name } });
+          return writeAudit(tx, {
+            actor: { type: 'SYSTEM' },
+            action: 'test.isolation_rc',
+            entityType: 'test',
+            correlationId: 'cor_isolation_rc',
+          });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+      );
+      expect(written.prevHash).toBe(previous?.hash ?? null);
+      expect(await env.db.department.count({ where: { name } })).toBe(1);
+      expect(await verifyAuditChain(env.db)).toMatchObject({ valid: true, firstInvalidSeq: null });
+    });
+
+    it.each([
+      ['REPEATABLE READ', Prisma.TransactionIsolationLevel.RepeatableRead, 'repeatable read'],
+      ['SERIALIZABLE', Prisma.TransactionIsolationLevel.Serializable, 'serializable'],
+    ])(
+      '%s: refuses to write, leaves no partial rows, and the chain stays intact',
+      async (_name, isolationLevel, reported) => {
+        const before = await env.db.auditLog.count();
+        const previous = await lastEntry();
+        const name = `Isolation ${reported} department`;
+
+        const attempt = withTransaction(
+          env.db,
+          async (tx) => {
+            expect(await levelOf(tx)).toBe(reported); // real PostgreSQL level, not mocked
+            await tx.department.create({ data: { name } }); // business write in the same tx
+            return writeAudit(tx, {
+              actor: { type: 'SYSTEM' },
+              action: 'test.isolation_refused',
+              entityType: 'test',
+              correlationId: `cor_isolation_${reported.replace(' ', '_')}`,
+            });
+          },
+          { isolationLevel },
+        );
+        await expect(attempt).rejects.toBeInstanceOf(AuditIsolationError);
+        await expect(attempt).rejects.toMatchObject({ isolationLevel: reported });
+
+        // Nothing from the refused transaction survives: no audit row, no business row.
+        expect(await env.db.auditLog.count()).toBe(before);
+        expect(await lastEntry()).toEqual(previous);
+        expect(await env.db.department.count({ where: { name } })).toBe(0);
+        expect(await verifyAuditChain(env.db)).toMatchObject({
+          valid: true,
+          firstInvalidSeq: null,
+        });
+
+        // The next READ COMMITTED write links to the same predecessor: the chain is not forked.
+        const next = await audit(`cor_after_${reported.replace(' ', '_')}`);
+        expect(next.prevHash).toBe(previous?.hash ?? null);
+        expect((await verifyAuditChain(env.db)).valid).toBe(true);
+      },
+    );
   });
 
   it('detects an edited entry', async () => {

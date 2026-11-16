@@ -34,7 +34,7 @@ Modules import the core from `core/index.ts` only (§16.2 boundary rules). Test-
 
 - **Routes:** add a `RouteImplementation` (`method`, catalog `path`, `handler`) and pass it to `createApp({ routes })`. The registry refuses routes missing from the API catalog and derives the guard (session, MFA, permission, step-up) from the catalog entry. The body is already parsed by the catalog's request contract (`args.body`).
 - **Layer 3 (scope):** call `resolveProjectScope(db, session, permission)` and filter every query by it.
-- **Writes:** use `withTransaction`; call `writeAudit` and `enqueueEvent` with the same `tx`, audit last (it holds the chain lock until commit).
+- **Writes:** use `withTransaction`; call `writeAudit` and `enqueueEvent` with the same `tx`, audit last (it holds the chain lock until commit). Audited transactions must be READ COMMITTED (the default): `writeAudit` throws `AuditIsolationError` under REPEATABLE READ or SERIALIZABLE, because a stale snapshot could fork the chain.
 - **Settings:** read operational values with `getSetting`/`getSettings`; never hard-code a CFG value. Only CFG-09 exists until F5's catalog (`@naqsh/policy`) is wired into `settings/definitions.ts` in a small shared-file PR after F5 merges.
 - **Integration API (N1):** `/integrations/v1` is not mounted and has no origin-secret bypass. N1 adds its private-network entry point and service-key authentication (§12.6).
 - **Health:** `/api/health` requires `X-Origin-Secret` like every path. Railway's deploy healthcheck sends no custom headers, so don't set `healthcheckPath` to it.

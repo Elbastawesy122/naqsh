@@ -1,7 +1,12 @@
 // Public surface of the API core (F2). Modules import from here, never from core internals
 // (§16.2 boundary rules). Test-only helpers are NOT exported here: import
 // `core/testing/test-sessions.js` from test code only.
-export { writeAudit, type AuditActor, type AuditEntryInput } from './audit/writer.js';
+export {
+  AuditIsolationError,
+  writeAudit,
+  type AuditActor,
+  type AuditEntryInput,
+} from './audit/writer.js';
 export { verifyAuditChain, type AuditVerifyResult } from './audit/verify.js';
 export { canonicalJson, computeAuditHash } from './audit/hash.js';
 export { enqueueEvent, type OutboxEventInput, type EnqueuedEvent } from './outbox/writer.js';
