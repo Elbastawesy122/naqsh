@@ -28,3 +28,4 @@ allowBuilds:
   '@parcel/watcher': false # prebuilt binaries via optional deps; the source build isn't needed
   '@prisma/engines': true # F1: downloads the pinned Prisma schema engine used by prisma migrate
   prisma: true # F1: Prisma CLI preinstall check
+  esbuild: false # F2: API bundle (build); prebuilt binary via optional deps, install check not needed
