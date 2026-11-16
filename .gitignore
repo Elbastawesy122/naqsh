@@ -39,3 +39,9 @@ Thumbs.db
 
 # Generated Prisma client (F1): rebuilt by `prisma generate` on every install
 apps/api/src/generated/
+
+# Web (F4): Next.js generated types, Playwright output, Vercel CLI link
+next-env.d.ts
+playwright-report/
+test-results/
+.vercel/

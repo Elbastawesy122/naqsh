@@ -13,6 +13,7 @@ catalog:
   '@types/node': 24.19.2
   eslint: 10.14.0
   eslint-config-prettier: 10.1.8
+  eslint-plugin-react-hooks: 7.1.1 # F4: React hooks rules for apps/web
   globals: 17.13.0
   jest: 30.5.2
   prettier: 3.9.10
