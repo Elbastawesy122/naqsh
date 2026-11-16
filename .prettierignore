@@ -4,6 +4,9 @@ coverage/
 dist/
 build/
 .next/
+playwright-report/
+test-results/
+next-env.d.ts
 
 # Authoritative specification and R0 record: kept byte-for-byte as approved.
 Procurement-System-Analysis-Updated.md

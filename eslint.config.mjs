@@ -3,6 +3,7 @@
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
 import { defineConfig } from 'eslint/config';
+import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -18,6 +19,8 @@ export default defineConfig(
       '**/.next/**',
       '**/*.d.ts',
       'apps/api/src/generated/**', // Prisma client, generated on install (F1)
+      '**/playwright-report/**', // Playwright output (F4)
+      '**/test-results/**',
       'Procurement-System-Analysis-Updated.md',
     ],
   },
@@ -54,6 +57,12 @@ export default defineConfig(
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
     },
+  },
+
+  // React hooks rules for the web app (F4)
+  {
+    files: ['apps/web/**/*.{ts,tsx}'],
+    extends: [reactHooks.configs.flat['recommended-latest']],
   },
 
   // Jest globals in test files
