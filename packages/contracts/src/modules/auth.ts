@@ -102,6 +102,9 @@ export const AdminRequestDto = z.strictObject({
   status: AdminRequestStatus,
   payload: z.record(z.string(), z.unknown()),
   requestedBy: Uuid,
+  /** Display names for the decider (A1): Senior Management has no user lookup. */
+  requestedByName: z.string().optional(),
+  beneficiaryName: z.string().nullable().optional(),
   beneficiaryUserId: Uuid.nullable(),
   decidedBy: Uuid.nullable(),
   decidedAt: IsoDateTime.nullable(),

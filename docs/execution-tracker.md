@@ -16,17 +16,17 @@ Columns: _Impl_ = implemented, _Local_ = tested locally, _CI_ = verified in CI, 
 | F2  | Backend Core                          | F1                | Done         | #4, #7    | ✔    | ✔     | ✔       | —        | —    | `docs/backend-core.md`                                       |
 | F4  | Frontend Foundation                   | F1                | Done         | #5, #6    | ✔    | ✔     | ✔       | —        | —    | Deployment acceptance moved to the Deployment step (owner)   |
 | F5  | Business Rules & Policy Engine        | F1                | Done         | #3        | ✔    | ✔     | ✔       | —        | —    | A4 deferred to C1                                            |
-| F3  | Authentication & MFA                  | F2, F4            | In PR        | (this PR) | ✔    | ✔     | pending | —        | —    | `docs/auth.md`. T-05 needs a deployment                      |
-| A1  | Users, Roles & Governance             | F3                | Next         |           |      |       |         |          |      |                                                              |
-| A2  | Projects & Suppliers                  | F3                | Waiting (F3) |           |      |       |         |          |      |                                                              |
-| B1  | Purchase Requests & Review Flags      | F3, F5            | Waiting (F3) |           |      |       |         |          |      |                                                              |
-| B2  | Attachments & File Security           | F3                | Waiting (F3) |           |      |       |         |          |      | Production upload acceptance needs **T-05**                  |
+| F3  | Authentication & MFA                  | F2, F4            | Done         | #8        | ✔    | ✔     | ✔       | —        | —    | `docs/auth.md`. T-05 needs a deployment                      |
+| A1  | Users, Roles & Governance             | F3                | In PR        | (this PR) | ✔    | ✔     | pending | —        | —    | `docs/users-governance.md`. Sensitive-role revocation: OD-5  |
+| A2  | Projects & Suppliers                  | F3                | Next         |           |      |       |         |          |      |                                                              |
+| B1  | Purchase Requests & Review Flags      | F3, F5            | Ready        |           |      |       |         |          |      |                                                              |
+| B2  | Attachments & File Security           | F3                | Ready        |           |      |       |         |          |      | Production upload acceptance needs **T-05**                  |
 | C1  | Approval Workflow                     | F3, F5            | **Blocked**  |           |      |       |         |          |      | Owner decision **A4** must be documented first               |
 | C2  | Delegations                           | C1                | Waiting (C1) |           |      |       |         |          |      |                                                              |
-| D1  | Audit Viewer, Integrity & Export      | F3                | Waiting (F3) |           |      |       |         |          |      |                                                              |
-| D2  | Historical Data Migration             | F3                | Waiting (F3) |           |      |       |         |          |      | EX-10 confirmed; WhatsApp evidence in production needs EX-12 |
+| D1  | Audit Viewer, Integrity & Export      | F3                | Ready        |           |      |       |         |          |      |                                                              |
+| D2  | Historical Data Migration             | F3                | Ready        |           |      |       |         |          |      | EX-10 confirmed; WhatsApp evidence in production needs EX-12 |
 | D3  | Backup, Restore & Retention           | F2                | Ready        |           |      |       |         |          |      | Disposal stays disabled until EX-11                          |
-| E2  | Reports & Executive Dashboard         | F3                | Waiting (F3) |           |      |       |         |          |      |                                                              |
+| E2  | Reports & Executive Dashboard         | F3                | Ready        |           |      |       |         |          |      |                                                              |
 | N1  | n8n Integration & Event Notifications | F2                | Ready        |           |      |       |         |          |      | Email to non-owner addresses needs EX-08                     |
 | N2  | Scheduling, Escalation & Monitoring   | N1, F5            | Waiting (N1) |           |      |       |         |          |      |                                                              |
 | AI1 | AI Foundation in n8n                  | N1, B2            | Waiting      |           |      |       |         |          |      | Release 2                                                    |
@@ -54,12 +54,13 @@ Columns: _Impl_ = implemented, _Local_ = tested locally, _CI_ = verified in CI, 
 
 ## 3. Owner decisions needed (consolidated)
 
-| #    | Decision                                                                                                                                         | Blocks                             | Source                          |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- | ------------------------------- |
-| OD-1 | **A4**: does a corrected Budget Flag rebuild an active approval chain?                                                                           | C1 (and C2, AG2, AG3, I1 after it) | F5 record; owner deferred to C1 |
-| OD-2 | **T-05**: confirm upload behaviour on Vercel Hobby (same-origin rewrite vs the upload-token fallback of §14.4) after the real cross-browser test | B2 production acceptance           | §14.4, §23.5 F3                 |
-| OD-3 | Auth rate-limit numbers (defaults: 10 per email / 30 per client per 15 min) and link lifetimes (invitation 72 h, reset 60 min)                   | Nothing (defaults in place)        | §14.2, §16.3 has no values      |
-| OD-4 | Approve creating the n8n service (and its logical database) on Railway Hobby                                                                     | N1 live workflows                  | §18.1, cost approval rule       |
+| #    | Decision                                                                                                                                                                                                                 | Blocks                             | Source                               |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- | ------------------------------------ |
+| OD-1 | **A4**: does a corrected Budget Flag rebuild an active approval chain?                                                                                                                                                   | C1 (and C2, AG2, AG3, I1 after it) | F5 record; owner deferred to C1      |
+| OD-2 | **T-05**: confirm upload behaviour on Vercel Hobby (same-origin rewrite vs the upload-token fallback of §14.4) after the real cross-browser test                                                                         | B2 production acceptance           | §14.4, §23.5 F3                      |
+| OD-3 | Auth rate-limit numbers (defaults: 10 per email / 30 per client per 15 min) and link lifetimes (invitation 72 h, reset 60 min)                                                                                           | Nothing (defaults in place)        | §14.2, §16.3 has no values           |
+| OD-4 | Approve creating the n8n service (and its logical database) on Railway Hobby                                                                                                                                             | N1 live workflows                  | §18.1, cost approval rule            |
+| OD-5 | Sensitive-role **revocation** policy: who may remove FINANCE_MANAGER, CEO, DEPUTY_CEO, SENIOR_MANAGEMENT, AUDITOR or ADMIN, and with what approval. Until decided, disabling the user is the only way to end that access | Production use of A1               | `docs/domain-contracts.md` §4 item 5 |
 
 ## 4. External inputs (EX register, `docs/readiness.md` §13)
 
@@ -84,3 +85,4 @@ Columns: _Impl_ = implemented, _Local_ = tested locally, _CI_ = verified in CI, 
 | Date       | Change                                                                                 |
 | ---------- | -------------------------------------------------------------------------------------- |
 | 2026-11-16 | Tracker created with F3. F3 implemented (`docs/auth.md`); CI gains the API build step. |
+| 2026-11-16 | F3 merged (#8, `4355c9f`). A1 implemented (`docs/users-governance.md`).                |
