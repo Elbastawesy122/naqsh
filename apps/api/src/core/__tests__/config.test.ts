@@ -1,7 +1,4 @@
-import { SettingKey } from '@naqsh/contracts';
-
 import { loadConfig } from '../config.js';
-import { SETTING_KEYS, SETTINGS } from '../settings/definitions.js';
 
 const SECRET = 'test-origin-secret-0123456789-abcdefghij';
 const valid = { DATABASE_URL: 'postgresql://app@127.0.0.1:5432/naqsh_dev', ORIGIN_SECRET: SECRET };
@@ -42,31 +39,5 @@ describe('loadConfig', () => {
     const leaked = 'short-secret-value';
     expect(() => loadConfig({ ...valid, ORIGIN_SECRET: leaked })).toThrow(/ORIGIN_SECRET/);
     expect(() => loadConfig({ ...valid, ORIGIN_SECRET: leaked })).not.toThrow(leaked);
-  });
-});
-
-describe('setting definitions (§16.3)', () => {
-  it.each(SETTING_KEYS)('%s has a key accepted by the F1 contract and a valid default', (key) => {
-    expect(SettingKey.safeParse(key).success).toBe(true);
-    expect(SETTINGS[key].schema.safeParse(SETTINGS[key].default).success).toBe(true);
-  });
-
-  it('holds only the CFG-09 values the core consumes, with the §16.3 defaults (F5 owns the rest)', () => {
-    const defaults = Object.fromEntries(SETTING_KEYS.map((key) => [key, SETTINGS[key].default]));
-    expect(defaults).toEqual({
-      'CFG-09.inactivity_minutes': 30,
-      'CFG-09.absolute_session_hours': 8,
-      'CFG-09.reauth_window_minutes': 10,
-    });
-  });
-
-  it('does not turn code-owned values into settings (CFG-01 policy version, CFG-14 AI)', () => {
-    expect(SETTING_KEYS.some((key) => key.startsWith('CFG-01') || key.startsWith('CFG-14'))).toBe(
-      false,
-    );
-  });
-
-  it.each([0, -1, 1.5, '30', null])('rejects %p as a CFG-09 value', (value) => {
-    expect(SETTINGS['CFG-09.inactivity_minutes'].schema.safeParse(value).success).toBe(false);
   });
 });

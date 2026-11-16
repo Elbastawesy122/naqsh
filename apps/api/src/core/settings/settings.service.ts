@@ -36,11 +36,11 @@ export const getSetting = async <K extends SettingKey>(
 ): Promise<SettingValue<K>> => {
   const definition = SETTINGS[key];
   const row = await db.appSetting.findUnique({ where: { key } });
-  if (!row) return definition.default as SettingValue<K>;
+  if (!row) return definition.default;
   const parsed = definition.schema.safeParse(row.value);
   if (parsed.success) return parsed.data as SettingValue<K>;
   logger?.error('stored setting is invalid; using the default', { key });
-  return definition.default as SettingValue<K>;
+  return definition.default;
 };
 
 /** Several settings in one query. */
