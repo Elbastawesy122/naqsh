@@ -6,6 +6,23 @@ Status legend: **Done** (merged, CI green) · **In PR** · **Next** · **Ready**
 
 Columns: _Impl_ = implemented, _Local_ = tested locally, _CI_ = verified in CI, _Deployed_ / _Prod_ = deployed / verified in production.
 
+## 0. Resume checkpoint
+
+Read this first after an interruption. Updated at every milestone.
+
+| Item                     | Value                                                                                                                                        |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Last verified completed  | A2 merged (#10, `4cd7d5a`, CI green)                                                                                                         |
+| Current phase / task     | B1: implemented, local tests pass, PR to open                                                                                                |
+| Branch                   | `phase/b1-purchase-requests` (rebased on `4cd7d5a`)                                                                                          |
+| Uncommitted changes      | None expected after the B1 commit; check `git status`                                                                                        |
+| Latest successful checks | api/web typecheck + lint; api unit 470, web unit 136; `test:db` B1 11/11, migrations 40/40                                                   |
+| Outstanding failures     | One `migration.db.test.ts` failure seen only when run together with the privileges suite under memory pressure; passes alone. Watch CI.      |
+| Deployment               | Nothing deployed (Railway API, Vercel, n8n all "Not started", §2)                                                                            |
+| n8n workflows            | None built or activated (N1 not started; OD-4 for the n8n service)                                                                           |
+| Next exact action        | Open the B1 PR → CI → squash-merge → next eligible phase: B2 (Attachments), then D1, D3, E2, N1, D2 (C1 blocked by OD-1/A4)                  |
+| Local machine notes      | Native PG via `pnpm dev:postgres start`; DB tests through a node wrapper that loads `.env` without printing it; run heavy jobs one at a time |
+
 ## 1. Phases
 
 | ID  | Phase                                 | Depends on        | Status       | PR        | Impl | Local | CI      | Deployed | Prod | Notes                                                        |
@@ -18,8 +35,8 @@ Columns: _Impl_ = implemented, _Local_ = tested locally, _CI_ = verified in CI, 
 | F5  | Business Rules & Policy Engine        | F1                | Done         | #3        | ✔    | ✔     | ✔       | —        | —    | A4 deferred to C1                                            |
 | F3  | Authentication & MFA                  | F2, F4            | Done         | #8        | ✔    | ✔     | ✔       | —        | —    | `docs/auth.md`. T-05 needs a deployment                      |
 | A1  | Users, Roles & Governance             | F3                | Done         | #9        | ✔    | ✔     | ✔       | —        | —    | `docs/users-governance.md`. Sensitive-role revocation: OD-5  |
-| A2  | Projects & Suppliers                  | F3                | In PR        | (this PR) | ✔    | ✔     | pending | —        | —    | `docs/projects-suppliers.md`                                 |
-| B1  | Purchase Requests & Review Flags      | F3, F5            | Ready        |           |      |       |         |          |      |                                                              |
+| A2  | Projects & Suppliers                  | F3                | Done         | #10       | ✔    | ✔     | ✔       | —        | —    | `docs/projects-suppliers.md`                                 |
+| B1  | Purchase Requests & Review Flags      | F3, F5            | In PR        | (this PR) | ✔    | ✔     | pending | —        | —    | `docs/purchase-requests.md`                                  |
 | B2  | Attachments & File Security           | F3                | Ready        |           |      |       |         |          |      | Production upload acceptance needs **T-05**                  |
 | C1  | Approval Workflow                     | F3, F5            | **Blocked**  |           |      |       |         |          |      | Owner decision **A4** must be documented first               |
 | C2  | Delegations                           | C1                | Waiting (C1) |           |      |       |         |          |      |                                                              |
@@ -82,8 +99,9 @@ Columns: _Impl_ = implemented, _Local_ = tested locally, _CI_ = verified in CI, 
 
 ## 5. Change log
 
-| Date       | Change                                                                                 |
-| ---------- | -------------------------------------------------------------------------------------- |
-| 2026-11-16 | Tracker created with F3. F3 implemented (`docs/auth.md`); CI gains the API build step. |
-| 2026-11-16 | F3 merged (#8, `4355c9f`). A1 implemented (`docs/users-governance.md`).                |
-| 2026-11-17 | A1 merged (#9, `a53d165`). A2 implemented (`docs/projects-suppliers.md`).              |
+| Date       | Change                                                                                                            |
+| ---------- | ----------------------------------------------------------------------------------------------------------------- |
+| 2026-11-16 | Tracker created with F3. F3 implemented (`docs/auth.md`); CI gains the API build step.                            |
+| 2026-11-16 | F3 merged (#8, `4355c9f`). A1 implemented (`docs/users-governance.md`).                                           |
+| 2026-11-17 | A1 merged (#9, `a53d165`). A2 implemented (`docs/projects-suppliers.md`).                                         |
+| 2026-11-17 | A2 merged (#10, `4cd7d5a`). B1 implemented (`docs/purchase-requests.md`); recovered after an unexpected shutdown. |

@@ -1,11 +1,11 @@
 # API module: `requests`
 
-| Item           | Value                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------- |
-| Owner phase(s) | B1                                                                                    |
-| Responsibility | Purchase request drafts, items, numbering, snapshot, duplicate and split review flags |
-| Spec           | §16.2 (modules), §16.4 (repository layout), §23.2 (file ownership)                    |
-| Status         | **Empty.** F0 created this folder to fix ownership. There's no implementation yet.    |
+| Item           | Value                                                                                                                         |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Owner phase(s) | B1                                                                                                                            |
+| Responsibility | Purchase request drafts, items, numbering, snapshot, duplicate and split review flags                                         |
+| Spec           | §16.2 (modules), §16.4 (repository layout), §23.2 (file ownership)                                                            |
+| Status         | B1 implemented: drafts, numbering, totals, scope, supersedes, review flags (`docs/purchase-requests.md`). C1 adds submission. |
 
 Rules:
 

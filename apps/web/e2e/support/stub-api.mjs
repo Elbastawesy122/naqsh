@@ -17,6 +17,67 @@ const VALID_CODE = '123456';
 /** @type {{ method: string, path: string, secretOk: boolean, secretSeen: string[], csrf: string | null, cookie: string | null, host: string | null, forwarding: Record<string, string | null> }[]} */
 let log = [];
 const reauthed = new Set();
+const USER_ID = '0193a3a0-0000-7000-8000-000000000001';
+const PROJECT_ID = '0193a3a0-0000-7000-8000-0000000000a1';
+const SUPPLIER_ID = '0193a3a0-0000-7000-8000-0000000000b1';
+const DEPARTMENT_ID = '0193a3a0-0000-7000-8000-0000000000c1';
+let created = null;
+
+/** Halalas arithmetic like the API: quantity × price, half-up to the halala. */
+const lineTotal = (quantity, unitPrice) => {
+  const [qw = '0', qf = ''] = quantity.split('.');
+  const [pw = '0', pf = ''] = unitPrice.split('.');
+  const q = BigInt(qw) * 1000n + BigInt(qf.padEnd(3, '0'));
+  const p = BigInt(pw) * 100n + BigInt(pf.padEnd(2, '0'));
+  return (q * p + 500n) / 1000n;
+};
+const money = (h) => `${(h / 100n).toString()}.${(h % 100n).toString().padStart(2, '0')}`;
+const draftFrom = (input) => {
+  const now = new Date().toISOString();
+  const items = input.items.map((item, index) => ({
+    lineNo: index + 1,
+    description: item.description,
+    quantity: item.quantity,
+    unit: item.unit,
+    unitPrice: item.unitPrice,
+    lineTotal: money(lineTotal(item.quantity, item.unitPrice)),
+  }));
+  const total = input.items.reduce(
+    (sum, item) => sum + lineTotal(item.quantity, item.unitPrice),
+    0n,
+  );
+  return {
+    id: '0193a3a0-0000-7000-8000-0000000000d1',
+    requestNo: 'PR-2026-00001',
+    projectId: input.projectId,
+    departmentId: input.departmentId,
+    requesterId: USER_ID,
+    supplier: {
+      id: SUPPLIER_ID,
+      name: 'مؤسسة البناء',
+      crNumber: null,
+      vatNumber: null,
+      capturedAt: now,
+    },
+    title: input.title,
+    purpose: input.purpose ?? null,
+    totalAmount: money(total),
+    status: 'DRAFT',
+    version: 1,
+    requestedPriority: input.requestedPriority,
+    priority: input.requestedPriority,
+    urgencyReason: input.urgencyReason ?? null,
+    budgetExceeded: input.budgetExceeded ?? null,
+    budgetReason: input.budgetReason ?? null,
+    quoteException: input.quoteException,
+    quoteExceptionReason: input.quoteExceptionReason ?? null,
+    supersedesRequestNo: null,
+    cancelledAfterApproval: false,
+    items,
+    createdAt: now,
+    updatedAt: now,
+  };
+};
 
 const send = (res, status, body, headers = {}) => {
   res.writeHead(status, {
@@ -57,6 +118,7 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/__stub/reset') {
     log = [];
     reauthed.clear();
+    created = null;
     return send(res, 200, { ok: true });
   }
 
@@ -182,6 +244,28 @@ const server = createServer(async (req, res) => {
       reauthed.add(session);
       return send(res, 200, { ok: true });
     }
+
+    // Purchase requests (B1): just enough of the API for the create-draft flow.
+    case '/api/lookups/projects':
+      return send(res, 200, { items: [{ id: PROJECT_ID, label: 'برج الرياض' }] });
+    case '/api/lookups/suppliers':
+      return send(res, 200, { items: [{ id: SUPPLIER_ID, label: 'مؤسسة البناء' }] });
+    case '/api/departments':
+      return send(res, 200, { items: [{ id: DEPARTMENT_ID, name: 'المشتريات', isActive: true }] });
+    case '/api/requests': {
+      if (req.method !== 'POST')
+        return send(res, 200, { items: [], page: 1, pageSize: 20, total: 0 });
+      let input;
+      try {
+        input = JSON.parse(body);
+      } catch {
+        return fail(res, 400, 'VALIDATION_FAILED');
+      }
+      created = draftFrom(input);
+      return send(res, 201, created);
+    }
+    case '/api/requests/PR-2026-00001':
+      return created ? send(res, 200, created) : fail(res, 404, 'NOT_FOUND');
 
     case '/api/__e2e/mutation':
       return send(res, 200, { ok: true });

@@ -26,7 +26,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'طلبات الشراء',
     href: '/requests',
     anyOf: ['requests.read', 'requests.create'],
-    available: false,
+    available: true,
+    phase: 'B1',
+  },
+  {
+    module: 'requests',
+    label: 'تنبيهات المراجعة',
+    href: '/review-flags',
+    anyOf: ['review_flags.read'],
+    available: true,
     phase: 'B1',
   },
   {

@@ -11,7 +11,7 @@ export { verifyAuditChain, type AuditVerifyResult } from './audit/verify.js';
 export { canonicalJson, computeAuditHash } from './audit/hash.js';
 export { enqueueEvent, type OutboxEventInput, type EnqueuedEvent } from './outbox/writer.js';
 export { withTransaction, type TransactionOptions } from './db/transaction.js';
-export { createDbClient, type Db, type Tx } from './db/client.js';
+export { createDbClient, type Db, type Prisma, type Tx } from './db/client.js';
 export { AppError, parseOrThrow } from './errors.js';
 export { can, scopesFor, isStepUpPermission } from './auth/permissions.js';
 export {
