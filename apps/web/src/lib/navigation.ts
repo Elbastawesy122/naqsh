@@ -50,7 +50,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'الموردون',
     href: '/suppliers',
     anyOf: ['suppliers.read'],
-    available: false,
+    available: true,
     phase: 'A2',
   },
   {
@@ -58,7 +58,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'المشاريع',
     href: '/projects',
     anyOf: ['projects.read'],
-    available: false,
+    available: true,
     phase: 'A2',
   },
   {
@@ -96,7 +96,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     module: 'admin',
     label: 'الإدارة',
     href: '/admin',
-    anyOf: ['users.manage', 'admin_requests.read', 'settings.manage', 'integration.manage'],
+    anyOf: [
+      'users.manage',
+      'admin_requests.read',
+      'settings.manage',
+      'projects.manage',
+      'integration.manage',
+    ],
     available: true,
     phase: 'A1',
   },

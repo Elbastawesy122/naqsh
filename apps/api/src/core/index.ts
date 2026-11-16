@@ -31,9 +31,12 @@ export {
 } from './admin-requests/admin-requests.js';
 export {
   activeUsersWithRoles,
+  appUrl,
+  eventRecipientsWithRoles,
   notifyUsers,
   type NotificationInput,
 } from './notifications/notify.js';
+export { type EventRecipient } from './outbox/writer.js';
 export { getSetting, getSettings } from './settings/settings.service.js';
 export { SETTINGS, type SettingKey, type SettingValue } from './settings/definitions.js';
 export { createScheduler, type JobDefinition, type Scheduler } from './scheduler/scheduler.js';

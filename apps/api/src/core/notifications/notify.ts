@@ -44,3 +44,31 @@ export const activeUsersWithRoles = async (tx: Tx, roles: readonly Role[]): Prom
       select: { id: true },
     })
   ).map((user) => user.id);
+
+/** Outbox event recipients (§12.5: decided by the backend only) for ACTIVE holders of `roles`. */
+export const eventRecipientsWithRoles = async (
+  tx: Tx,
+  roles: readonly Role[],
+  roleInEvent: string,
+  options: { excludeUserIds?: readonly string[] } = {},
+): Promise<{ user_id: string; name: string; email: string; role_in_event: string }[]> =>
+  (
+    await tx.user.findMany({
+      where: {
+        status: 'ACTIVE',
+        roles: { some: { role: { in: [...roles] } } },
+        ...(options.excludeUserIds ? { id: { notIn: [...options.excludeUserIds] } } : {}),
+      },
+      select: { id: true, fullName: true, email: true },
+      orderBy: { id: 'asc' },
+    })
+  ).map((user) => ({
+    user_id: user.id,
+    name: user.fullName,
+    email: user.email,
+    role_in_event: roleInEvent,
+  }));
+
+/** Absolute link into the web app (event `links`, §12.5), from the first APP_ORIGINS entry. */
+export const appUrl = (appOrigins: readonly string[], path: string): string =>
+  new URL(path, appOrigins[0] ?? 'http://localhost:3000').toString();

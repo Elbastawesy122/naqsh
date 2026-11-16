@@ -6,6 +6,7 @@ import { assertApplicationRole, createDbClient, inspectDatabaseRole } from './co
 import { createLogger, errorFields } from './core/logger.js';
 import { createScheduler } from './core/scheduler/scheduler.js';
 import { createAuthModule } from './modules/auth/index.js';
+import { buildModuleRoutes } from './modules/index.js';
 
 const main = async () => {
   const config = loadConfig(process.env);
@@ -23,7 +24,7 @@ const main = async () => {
   if (!auth.deps.mailer.enabled) {
     logger.warn('auth email disabled: RESEND_API_KEY / MAIL_FROM not set (ND-21 fallback)');
   }
-  const app = createApp(core, { routes: [...auth.routes] });
+  const app = createApp(core, { routes: buildModuleRoutes(core, auth.routes) });
   const server = app.listen(config.PORT, () => {
     logger.info('API listening', { port: config.PORT, databaseRole: role.role });
   });

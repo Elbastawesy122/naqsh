@@ -332,6 +332,15 @@ export const API_CATALOG: readonly Endpoint[] = [
   // Projects and departments (A2)
   {
     method: 'GET',
+    path: '/api/lookups/project-managers',
+    owner: 'A2',
+    module: 'projects',
+    access: p('projects.assign_managers'),
+    summary: 'ACTIVE holders of the PM role, for assigning project managers (D-26)',
+    response: 'LookupResponse',
+  },
+  {
+    method: 'GET',
     path: '/api/projects',
     owner: 'A2',
     module: 'projects',
