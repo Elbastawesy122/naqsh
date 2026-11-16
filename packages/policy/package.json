@@ -10,7 +10,11 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "jest --config jest.config.mjs"
+    "test": "jest --config jest.config.mjs --coverage"
+  },
+  "dependencies": {
+    "@naqsh/contracts": "workspace:*",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@swc/core": "catalog:",
