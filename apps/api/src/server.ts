@@ -1,0 +1,49 @@
+// API process entrypoint (F2). Validates configuration, refuses a privileged database role,
+// starts HTTP and (optionally) the scheduler, and shuts down cleanly on SIGTERM/SIGINT.
+import { createApp } from './app.js';
+import { loadConfig } from './core/config.js';
+import { assertApplicationRole, createDbClient, inspectDatabaseRole } from './core/db/client.js';
+import { createLogger, errorFields } from './core/logger.js';
+import { createScheduler } from './core/scheduler/scheduler.js';
+
+const main = async () => {
+  const config = loadConfig(process.env);
+  const logger = createLogger(config.LOG_LEVEL, { service: 'naqsh-api' });
+  const db = createDbClient(config.DATABASE_URL);
+  const role = await inspectDatabaseRole(db);
+  assertApplicationRole(role);
+
+  const scheduler = createScheduler({ connectionString: config.DATABASE_URL, logger });
+  // Jobs are registered here by the phases that own them (N1, N2, D3). F2 registers none.
+  if (config.SCHEDULER_ENABLED) scheduler.start();
+
+  const app = createApp({ db, config, logger, now: () => new Date() });
+  const server = app.listen(config.PORT, () => {
+    logger.info('API listening', { port: config.PORT, databaseRole: role.role });
+  });
+
+  let stopping = false;
+  const shutdown = (signal: string) => {
+    if (stopping) return;
+    stopping = true;
+    logger.info('shutting down', { signal });
+    server.close(() => {
+      void Promise.allSettled([scheduler.stop(), db.$disconnect()]).then(() => process.exit(0));
+    });
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+  process.on('SIGTERM', () => {
+    shutdown('SIGTERM');
+  });
+  process.on('SIGINT', () => {
+    shutdown('SIGINT');
+  });
+};
+
+main().catch((error: unknown) => {
+  // Config and role errors name the problem, never a secret or the connection string.
+  process.stderr.write(
+    `${JSON.stringify({ level: 'error', message: 'startup failed', ...errorFields(error) })}\n`,
+  );
+  process.exit(1);
+});
