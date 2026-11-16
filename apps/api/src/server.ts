@@ -7,6 +7,7 @@ import { createLogger, errorFields } from './core/logger.js';
 import { createScheduler } from './core/scheduler/scheduler.js';
 import { createAuthModule } from './modules/auth/index.js';
 import { buildModuleRoutes } from './modules/index.js';
+import { reviewFlagJob } from './modules/requests/index.js';
 
 const main = async () => {
   const config = loadConfig(process.env);
@@ -16,7 +17,8 @@ const main = async () => {
   assertApplicationRole(role);
 
   const scheduler = createScheduler({ connectionString: config.DATABASE_URL, logger });
-  // Jobs are registered here by the phases that own them (N1, N2, D3). F2 registers none.
+  // Jobs are registered here by the phases that own them (B1, N1, N2, D3).
+  scheduler.register(reviewFlagJob({ db, logger, config }));
   if (config.SCHEDULER_ENABLED) scheduler.start();
 
   const core = { db, config, logger, now: () => new Date() };

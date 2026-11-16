@@ -8,7 +8,7 @@
 // - own: records the user created (or is a party to); the module applies that filter itself.
 import type { Permission } from '@naqsh/contracts';
 
-import type { Db } from '../db/client.js';
+import type { Db, Tx } from '../db/client.js';
 import { AppError } from '../errors.js';
 import type { AuthSession } from './session.js';
 import { scopesFor } from './permissions.js';
@@ -28,7 +28,7 @@ export type ProjectScope =
     };
 
 /** Projects the user belongs to or manages as primary PM. */
-export const projectsOfUser = async (db: Db, userId: string): Promise<string[]> => {
+export const projectsOfUser = async (db: Db | Tx, userId: string): Promise<string[]> => {
   const projects = await db.project.findMany({
     where: { OR: [{ members: { some: { userId } } }, { primaryPmId: userId }] },
     select: { id: true },
@@ -37,7 +37,7 @@ export const projectsOfUser = async (db: Db, userId: string): Promise<string[]> 
 };
 
 export const resolveProjectScope = async (
-  db: Db,
+  db: Db | Tx,
   session: Pick<AuthSession, 'userId' | 'roles'>,
   permission: Permission,
 ): Promise<ProjectScope> => {

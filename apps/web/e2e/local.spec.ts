@@ -52,10 +52,15 @@ test.describe('RTL layout', () => {
       'aria-current',
       'page',
     );
-    // Requester + PM roles: requests and approvals are listed but not linked yet; audit is hidden.
-    await expect(nav.locator('[data-module="requests"]')).toContainText('قريبًا');
-    await expect(nav.locator('[data-module="requests"] a')).toHaveCount(0);
-    await expect(nav.locator('[data-module="approvals"]')).toBeVisible();
+    // Requester + PM roles: requests is linked (B1); approvals is listed but not linked yet (C1);
+    // review flags (Finance) and audit are hidden.
+    await expect(nav.getByRole('link', { name: 'طلبات الشراء' })).toHaveAttribute(
+      'href',
+      '/requests',
+    );
+    await expect(nav.getByRole('link', { name: 'تنبيهات المراجعة' })).toHaveCount(0);
+    await expect(nav.locator('[data-module="approvals"]')).toContainText('قريبًا');
+    await expect(nav.locator('[data-module="approvals"] a')).toHaveCount(0);
     await expect(nav.locator('[data-module="audit"]')).toHaveCount(0);
     await snap(page, 'rtl-shell-desktop', false);
   });
@@ -248,5 +253,44 @@ test.describe('sign-in (F3)', () => {
   test('an invitation link without its token is refused on the page', async ({ page }) => {
     await page.goto('/invite');
     await expect(page.getByTestId('link-invalid')).toContainText('الرابط غير صالح');
+  });
+});
+
+test.describe('purchase requests (B1)', () => {
+  test('create a draft: server total shown, then the details page', async ({ page }) => {
+    await page.goto('/requests/new');
+    await expect(page.getByRole('heading', { name: 'طلب شراء جديد' })).toBeVisible();
+
+    const pick = async (testId: string, option: string) => {
+      await page.getByTestId(testId).click();
+      await page.getByRole('option', { name: option }).click();
+    };
+    await pick('request-projectId', 'برج الرياض');
+    await pick('request-departmentId', 'المشتريات');
+    await pick('request-supplierId', 'مؤسسة البناء');
+    await page.getByTestId('request-title').fill('توريد أسمنت');
+
+    // Client validation in Arabic before anything is sent.
+    await page.getByTestId('request-save').click();
+    await expect(page.getByText('الوصف مطلوب.')).toBeVisible();
+
+    const item = page.getByTestId('request-item').first();
+    await item.getByTestId('item-description').fill('أسمنت بورتلاندي');
+    await item.getByTestId('item-quantity').fill('2.5');
+    await item.getByTestId('item-unit').fill('طن');
+    await item.getByTestId('item-unitPrice').fill('10.10');
+    await expect(page.getByText('الإجمالي التقديري')).toContainText('25.25');
+    await snap(page, 'rtl-request-form', true);
+
+    await page.getByTestId('request-save').click();
+    await expect(page).toHaveURL(/\/requests\/PR-2026-00001$/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('PR-2026-00001');
+    await expect(page.getByText('مسودة').first()).toBeVisible();
+    await expect(page.getByTestId('request-edit')).toBeVisible();
+
+    const log = await stubLog(page.request);
+    const create = log.find((entry) => entry.method === 'POST' && entry.path === '/api/requests');
+    expect(create).toMatchObject({ secretOk: true });
+    expect(create?.csrf).not.toBeNull();
   });
 });
