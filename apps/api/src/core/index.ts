@@ -21,6 +21,9 @@ export {
   type ProjectScope,
 } from './auth/scope.js';
 export { SESSION_COOKIE, hashSessionToken, type AuthSession } from './auth/session.js';
+export { CSRF_HEADER, csrfTokenFor } from './http/csrf.js';
+export { ORIGIN_SECRET_HEADER } from './http/security.js';
+export { requestContext, type RequestContext } from './context.js';
 export { createAdminRequest, decideAdminRequest } from './admin-requests/admin-requests.js';
 export { getSetting, getSettings } from './settings/settings.service.js';
 export { SETTINGS, type SettingKey, type SettingValue } from './settings/definitions.js';

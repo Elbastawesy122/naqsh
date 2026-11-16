@@ -41,6 +41,8 @@ model User {
   status          UserStatus @default(INVITED)
   passwordHash    String?    @map("password_hash")
   totpSecretEnc   String?    @map("totp_secret_enc")
+  /// RFC 6238 time-step of the last accepted TOTP code (replay protection, F3).
+  totpLastCounter BigInt?    @map("totp_last_counter")
   mfaEnabled      Boolean    @default(false) @map("mfa_enabled")
   /// Set when personal data is replaced by pseudonymous values (ND-26). The id is kept.
   pseudonymizedAt DateTime?  @map("pseudonymized_at") @db.Timestamptz(3)

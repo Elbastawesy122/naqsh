@@ -1,13 +1,37 @@
-// Route constants shared by the shell and the API client wiring (F4).
+// Route constants shared by the shell and the API client wiring (F4, F3).
 
-/** Sign-in page. Owned and built by F3; the guard only redirects there. */
+/** Sign-in page (F3). The guard redirects there. */
 export const LOGIN_PATH = '/login';
+export const INVITE_PATH = '/invite';
+export const FORGOT_PASSWORD_PATH = '/forgot-password';
+export const RESET_PASSWORD_PATH = '/reset-password';
+
+/** Pages that work without a session: the "session expired" redirect must not fire on them. */
+export const PUBLIC_PATHS: readonly string[] = [
+  LOGIN_PATH,
+  INVITE_PATH,
+  FORGOT_PASSWORD_PATH,
+  RESET_PASSWORD_PATH,
+];
+
+export const isPublicPath = (pathname: string): boolean =>
+  PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
 /** Component gallery for visual RTL review (T-10). Never served in Production. */
 export const UI_GALLERY_PATH = '/dev/ui-gallery';
 
+/** A same-origin path to return to after sign-in, or "/" for anything else. */
+export function safeReturnPath(raw: string | null | undefined): string {
+  // "//host" and "/\host" are protocol-relative in browsers: never follow them.
+  const safe =
+    typeof raw === 'string' &&
+    raw.startsWith('/') &&
+    !raw.startsWith('//') &&
+    !raw.startsWith('/\\');
+  return safe ? raw : '/';
+}
+
 /** Builds the login URL that returns the user to where they were. */
 export function loginUrl(returnTo: string): string {
-  const safe = returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/';
-  return `${LOGIN_PATH}?next=${encodeURIComponent(safe)}`;
+  return `${LOGIN_PATH}?next=${encodeURIComponent(safeReturnPath(returnTo))}`;
 }

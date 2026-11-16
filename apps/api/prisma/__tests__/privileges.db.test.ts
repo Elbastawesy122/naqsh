@@ -139,11 +139,15 @@ describe('clean database: DELETE privileges of the app role', () => {
     await database.drop();
   });
 
-  it('applies 0001 and 0002 in order with no drift from the Prisma schema', async () => {
+  it('applies 0001, 0002 and later migrations in order with no drift from the Prisma schema', async () => {
     const { rows } = await sql.query<{ migration_name: string }>(
       'SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL ORDER BY 1',
     );
-    expect(rows.map((r) => r.migration_name)).toEqual(['0001_init', '0002_restrict_app_delete']);
+    expect(rows.map((r) => r.migration_name)).toEqual([
+      '0001_init',
+      '0002_restrict_app_delete',
+      '0003_auth_totp_replay',
+    ]);
     expect(noDrift(database.url).status).toBe(0);
   });
 
@@ -287,7 +291,7 @@ describe('existing database: 0002 applied after 0001', () => {
     await database.drop();
   });
 
-  it('has DELETE before 0002, and deploy applies only 0002 and revokes it', async () => {
+  it('has DELETE before 0002, and deploy applies 0002 (and later ones) and revokes it', async () => {
     expect(await privilege(client, 'suppliers', 'DELETE')).toBe(true);
     const result = deploy(database.url);
     expect(result.status).toBe(0);
@@ -295,7 +299,11 @@ describe('existing database: 0002 applied after 0001', () => {
     const { rows } = await client.query<{ migration_name: string }>(
       'SELECT migration_name FROM _prisma_migrations ORDER BY 1',
     );
-    expect(rows.map((r) => r.migration_name)).toEqual(['0001_init', '0002_restrict_app_delete']);
+    expect(rows.map((r) => r.migration_name)).toEqual([
+      '0001_init',
+      '0002_restrict_app_delete',
+      '0003_auth_totp_replay',
+    ]);
     for (const table of PROTECTED) expect(await privilege(client, table, 'DELETE')).toBe(false);
     expect(await privilege(client, 'purchase_request_items', 'DELETE')).toBe(true);
     expect(noDrift(database.url).status).toBe(0);
