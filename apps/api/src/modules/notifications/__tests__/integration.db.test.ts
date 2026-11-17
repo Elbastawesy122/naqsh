@@ -2,7 +2,7 @@
 // no event; no duplicate delivery; a wrong key is refused; the n8n key is refused on business
 // routes; DEAD produces an in-app Admin notice without n8n. The webhook is a real local HTTP server
 // that verifies the HMAC exactly as the spec describes (§12.6).
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
@@ -26,8 +26,8 @@ import { createAuthModule, createMemoryMailer } from '../../auth/index.js';
 import { buildIntegrationApi, buildModuleRoutes } from '../../index.js';
 import { createIntegrationClient, dispatchDueEvents, type WebhookTarget } from '../index.js';
 
-const SECRET = 'whsec-test-0123456789abcdef0123456789abcdef';
-const TOKEN = 'whtok-test-0123456789abcdef0123456789abcdef';
+const SECRET = randomBytes(32).toString('hex'); // generated per run, never a literal
+const TOKEN = randomBytes(32).toString('hex');
 const logger = createLogger('silent');
 
 let env: CoreTestEnv;
