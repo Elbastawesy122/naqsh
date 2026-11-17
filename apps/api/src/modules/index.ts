@@ -6,6 +6,7 @@ import {
   type RouteImplementation,
 } from '../core/index.js';
 import { createAttachmentRoutes } from './attachments/index.js';
+import { createAuditRoutes } from './audit/index.js';
 import { createProjectRoutes } from './projects/index.js';
 import { createRequestRoutes } from './requests/index.js';
 import { createSupplierRoutes } from './suppliers/index.js';
@@ -26,4 +27,5 @@ export const buildModuleRoutes = (
   ...createSupplierRoutes(core),
   ...createRequestRoutes(core),
   ...createAttachmentRoutes(core, options.storage ?? createStorage(core.config)),
+  ...createAuditRoutes(core),
 ];

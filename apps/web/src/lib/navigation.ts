@@ -82,7 +82,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'سجل التدقيق',
     href: '/audit',
     anyOf: ['audit.read'],
-    available: false,
+    available: true,
     phase: 'D1',
   },
   {

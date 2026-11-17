@@ -161,6 +161,20 @@ export const EVENTS = {
       category: z.enum(['QUOTATION', 'EXCEPTION_SUPPORT', 'SUPPORTING']),
     }),
   },
+  'audit.daily_pin': {
+    version: 1,
+    producer: 'audit (D1)',
+    /**
+     * Daily anchor of the audit chain (§11.3 layer 4): WF-03 emails the last hash to the Auditor
+     * and Senior Management, so a full rewrite of the chain becomes visible. No entry content.
+     */
+    data: z.strictObject({
+      pin_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      last_seq: z.string().regex(/^\d+$/),
+      last_hash: z.string().regex(/^[0-9a-f]{64}$/),
+      chain_valid: z.boolean(),
+    }),
+  },
   'integration.event_dead': {
     version: 1,
     producer: 'sender (N1)',

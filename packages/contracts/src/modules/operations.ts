@@ -88,6 +88,16 @@ export const AuditExportManifest = z.strictObject({
   rowCount: z.number().int().min(0),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
 });
+/** The export itself: the CSV text (UTF-8 with BOM; `sha256` covers its UTF-8 bytes) and its manifest. */
+export const AuditExportResponse = z.strictObject({
+  manifest: AuditExportManifest,
+  csv: z.string(),
+});
+/** One page of the audit log, oldest first; `nextAfterSeq` continues the listing. */
+export const AuditLogPage = z.strictObject({
+  items: z.array(AuditLogEntryDto),
+  nextAfterSeq: z.string().nullable(),
+});
 
 // Historical data (§20)
 export const LegacyRequestDto = z.strictObject({

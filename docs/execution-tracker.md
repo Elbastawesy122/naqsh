@@ -12,15 +12,15 @@ Read this first after an interruption. Updated at every milestone.
 
 | Item                     | Value                                                                                                                                        |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Last verified completed  | B1 merged (#11, `0964096`, CI green)                                                                                                         |
-| Current phase / task     | B2: implemented, local tests pass, PR to open                                                                                                |
-| Branch                   | `phase/b2-attachments` (from `0964096`)                                                                                                      |
-| Uncommitted changes      | None expected after the B2 commit; check `git status`                                                                                        |
-| Latest successful checks | api unit 496, web unit 136; `test:db` B2 8/8, B1 11/11; typecheck + lint clean                                                               |
-| Outstanding failures     | One `migration.db.test.ts` failure seen only when run together with the privileges suite under memory pressure; passes alone. Watch CI.      |
+| Last verified completed  | B2 merged (#12, `d2eae19`, CI green)                                                                                                         |
+| Current phase / task     | D1: implemented, local tests pass, PR to open                                                                                                |
+| Branch                   | `phase/d1-audit` (from `d2eae19`)                                                                                                            |
+| Uncommitted changes      | None expected after the D1 commit; check `git status`                                                                                        |
+| Latest successful checks | contracts 140, D1 unit 3; `test:db` D1 5/5, B2 8/8; typecheck + lint clean (CI ran all 9 DB suites green on B2)                              |
+| Outstanding failures     | None in CI. Locally, a DB suite occasionally fails at setup under memory pressure and passes on rerun.                                       |
 | Deployment               | Nothing deployed (Railway API, Vercel, n8n all "Not started", §2)                                                                            |
 | n8n workflows            | None built or activated (N1 not started; OD-4 for the n8n service)                                                                           |
-| Next exact action        | Open the B2 PR → CI → squash-merge → next: D1 (Audit Viewer), then D3, E2, N1, D2 (C1 blocked by OD-1/A4)                                    |
+| Next exact action        | Open the D1 PR → CI → squash-merge → next: D3 (Backup/Restore/Retention), then E2, N1, D2 (C1 blocked by OD-1/A4)                            |
 | Local machine notes      | Native PG via `pnpm dev:postgres start`; DB tests through a node wrapper that loads `.env` without printing it; run heavy jobs one at a time |
 
 ## 1. Phases
@@ -37,10 +37,10 @@ Read this first after an interruption. Updated at every milestone.
 | A1  | Users, Roles & Governance             | F3                | Done         | #9        | ✔    | ✔     | ✔       | —        | —    | `docs/users-governance.md`. Sensitive-role revocation: OD-5        |
 | A2  | Projects & Suppliers                  | F3                | Done         | #10       | ✔    | ✔     | ✔       | —        | —    | `docs/projects-suppliers.md`                                       |
 | B1  | Purchase Requests & Review Flags      | F3, F5            | Done         | #11       | ✔    | ✔     | ✔       | —        | —    | `docs/purchase-requests.md`                                        |
-| B2  | Attachments & File Security           | F3                | In PR        | (this PR) | ✔    | ✔     | pending | —        | —    | `docs/attachments.md`. Production upload acceptance needs **T-05** |
+| B2  | Attachments & File Security           | F3                | Done         | #12       | ✔    | ✔     | ✔       | —        | —    | `docs/attachments.md`. Production upload acceptance needs **T-05** |
 | C1  | Approval Workflow                     | F3, F5            | **Blocked**  |           |      |       |         |          |      | Owner decision **A4** must be documented first                     |
 | C2  | Delegations                           | C1                | Waiting (C1) |           |      |       |         |          |      |                                                                    |
-| D1  | Audit Viewer, Integrity & Export      | F3                | Ready        |           |      |       |         |          |      |                                                                    |
+| D1  | Audit Viewer, Integrity & Export      | F3                | In PR        | (this PR) | ✔    | ✔     | pending | —        | —    | `docs/audit-viewer.md`. Daily pin event for WF-03 (N2)             |
 | D2  | Historical Data Migration             | F3                | Ready        |           |      |       |         |          |      | EX-10 confirmed; WhatsApp evidence in production needs EX-12       |
 | D3  | Backup, Restore & Retention           | F2                | Ready        |           |      |       |         |          |      | Disposal stays disabled until EX-11                                |
 | E2  | Reports & Executive Dashboard         | F3                | Ready        |           |      |       |         |          |      |                                                                    |
@@ -107,3 +107,4 @@ Read this first after an interruption. Updated at every milestone.
 | 2026-11-17 | A1 merged (#9, `a53d165`). A2 implemented (`docs/projects-suppliers.md`).                                         |
 | 2026-11-17 | A2 merged (#10, `4cd7d5a`). B1 implemented (`docs/purchase-requests.md`); recovered after an unexpected shutdown. |
 | 2026-11-17 | B1 merged (#11, `0964096`). B2 implemented (`docs/attachments.md`).                                               |
+| 2026-11-17 | B2 merged (#12, `d2eae19`). D1 implemented (`docs/audit-viewer.md`); new event `audit.daily_pin`.                 |

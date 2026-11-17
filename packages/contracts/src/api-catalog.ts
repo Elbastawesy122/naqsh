@@ -783,7 +783,7 @@ export const API_CATALOG: readonly Endpoint[] = [
     access: p('audit.read'),
     summary: 'Query the audit log',
     request: 'AuditQuery',
-    response: 'AuditLogEntryDto',
+    response: 'AuditLogPage',
   },
   {
     method: 'POST',
@@ -802,7 +802,7 @@ export const API_CATALOG: readonly Endpoint[] = [
     access: p('audit.export'),
     summary: 'Protected CSV export with manifest (D-37)',
     request: 'AuditExportRequest',
-    response: 'AuditExportManifest',
+    response: 'AuditExportResponse',
   },
 
   // Historical data (D2). The import itself is a CLI command, not an endpoint.
