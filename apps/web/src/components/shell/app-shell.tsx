@@ -23,6 +23,8 @@ import { isActive, visibleNavItems, type NavItem } from '@/lib/navigation';
 import { useSession } from '@/lib/query/use-session';
 import { cn } from '@/lib/utils';
 
+import { NotificationBell } from '@/features/notifications/notification-bell';
+
 import { UserMenu } from './user-menu';
 
 function NavList({ items, onNavigate }: { items: readonly NavItem[]; onNavigate?: () => void }) {
@@ -151,7 +153,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           {session.isPending ? (
             <Skeleton className="h-8 w-32" />
           ) : user !== undefined ? (
-            <UserMenu fullName={user.fullName} email={user.email} roles={user.roles} />
+            <div className="flex items-center gap-2">
+              <NotificationBell />
+              <UserMenu fullName={user.fullName} email={user.email} roles={user.roles} />
+            </div>
           ) : null}
         </header>
 

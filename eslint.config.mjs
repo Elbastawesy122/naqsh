@@ -43,6 +43,17 @@ export default defineConfig(
     },
   },
 
+  // n8n Code-node bodies (N1): plain scripts whose top level is the node's function body, so a
+  // top-level `return` is legal; `$input` and `$` are n8n globals.
+  {
+    files: ['n8n/src/code/**/*.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: { $input: 'readonly', $: 'readonly' },
+      parserOptions: { ecmaFeatures: { globalReturn: true } },
+    },
+  },
+
   // TypeScript (all workspace packages), with type-aware rules
   {
     files: ['**/*.{ts,tsx,mts,cts}'],

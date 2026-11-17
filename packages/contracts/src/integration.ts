@@ -41,10 +41,37 @@ export const ClaimDeliveryRequest = z.strictObject({
   recipient: Uuid,
   channel: z.literal('email'),
 });
+/**
+ * N1 (ADR-N1-01): a successful claim returns the authoritative recipient and event content from
+ * the outbox, and WF-01 renders and addresses the message from this response only, never from the
+ * webhook body. A forged or replayed webhook therefore can't change who receives what.
+ */
+export const ClaimedEvent = z.strictObject({
+  event_id: Uuid,
+  event_type: z.string(),
+  event_version: z.number().int().min(1),
+  priority: z.enum(['urgent', 'normal', 'low']),
+  links: z.record(z.string(), z.string()),
+  data: z.record(z.string(), z.unknown()),
+});
 export const ClaimDeliveryResponse = z.discriminatedUnion('status', [
-  z.strictObject({ status: z.literal('claimed'), delivery_id: Uuid }),
+  z.strictObject({
+    status: z.literal('claimed'),
+    delivery_id: Uuid,
+    recipient: z.strictObject({ name: z.string(), email: z.string() }),
+    event: ClaimedEvent,
+  }),
   z.strictObject({ status: z.literal('already_sent') }),
 ]);
+
+/**
+ * Header WF-01's webhook checks with an n8n Header Auth credential (ND-34 path of T-08, ADR-N1-01).
+ * Sent next to the HMAC signature, which stays the spec's primary control.
+ */
+export const WEBHOOK_TOKEN_HEADER = 'x-naqsh-webhook-token';
+
+/** Service keys issued to n8n: `nqk_` + 43 base64url characters (32 random bytes). */
+export const INTEGRATION_KEY_PATTERN = /^nqk_[A-Za-z0-9_-]{43}$/;
 
 // POST /integrations/v1/deliveries/{deliveryId}/result (scope: deliveries)
 export const DeliveryResultRequest = z.discriminatedUnion('status', [

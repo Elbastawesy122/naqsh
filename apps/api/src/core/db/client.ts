@@ -10,8 +10,16 @@ export type Db = PrismaClient;
 /** The client handed to a transaction callback. Audit and outbox writers require one. */
 export type Tx = Prisma.TransactionClient;
 
+/**
+ * Every session runs with TimeZone=UTC. The pg adapter reads timestamptz text without honouring a
+ * non-UTC session offset, so on a server whose TimeZone isn't UTC (e.g. a local dev cluster at
+ * UTC+2) every DB-defaulted timestamp (now()) was read shifted by the offset (found in N1).
+ * Railway's PostgreSQL defaults to UTC; pinning it makes the behaviour independent of the server.
+ */
 export const createDbClient = (connectionString: string): Db =>
-  new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  new PrismaClient({
+    adapter: new PrismaPg({ connectionString, options: '-c TimeZone=UTC' }),
+  });
 
 export interface DatabaseRoleReport {
   readonly role: string;

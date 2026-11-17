@@ -38,6 +38,12 @@ const AREAS: readonly {
     description: 'القيم القابلة للضبط CFG-02 إلى CFG-15.',
     permission: 'settings.manage',
   },
+  {
+    href: '/admin/integration',
+    title: 'التكامل مع n8n',
+    description: 'حالة توصيل الإشعارات، وإعادة إرسال الأحداث المتعثرة، وإخفاقات الـ Workflows.',
+    permission: 'integration.manage',
+  },
 ];
 
 export default function AdminPage() {

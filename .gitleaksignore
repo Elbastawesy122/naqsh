@@ -1,0 +1,5 @@
+# Proven false positives (see .gitleaks.toml policy). Fingerprint = commit:file:rule:line.
+# N1 (PR #17): fake HMAC/token constants in a test, in commit 152ec58 only. The follow-up commit
+# replaced them with per-run random values; they were never real secrets and never deployed.
+152ec583c5e8caf0f19441ee69a85e9d8c568651:apps/api/src/modules/notifications/__tests__/integration.db.test.ts:generic-api-key:29
+152ec583c5e8caf0f19441ee69a85e9d8c568651:apps/api/src/modules/notifications/__tests__/integration.db.test.ts:generic-api-key:30

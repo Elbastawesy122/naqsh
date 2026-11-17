@@ -45,10 +45,9 @@ const forwardedClientIp = (header: string | undefined): string | undefined => {
  * Railway URL can't be used directly. Once the secret is verified, the client address forwarded by
  * Vercel is trusted for rate limiting (ND-37); otherwise it is ignored.
  *
- * No path is exempt, including /integrations/v1 and /api/health. The integration API (N1, §12.6)
- * must be reachable from n8n over the private network only, with a scoped service key; F2 mounts
- * no integration route and opens no bypass for one. N1 adds that entry point together with its
- * own authentication and a check that the request did not come through the public domain.
+ * Every /api path needs it, including /api/health. The one exception is the n8n integration API
+ * (N1, ADR-N1-01): app.ts mounts /integrations/v1 before this check because n8n does not come
+ * through Vercel; that router enforces its own scoped service key and refuses browsers.
  */
 export const requireOriginSecret =
   (secret: string): RequestHandler =>
