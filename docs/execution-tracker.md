@@ -1,4 +1,4 @@
-# Naqsh execution tracker
+| n8n workflows | WF-01..04 **active**, identical to source; 2026-11-17 incident and evidence in `docs/notifications-integration.md` §9 || Latest successful checks | Prod: WF-01 E2E (supplier.pending_approval → claim → Resend → SENT), retry with WF-01 down, webhook/API auth, WF-03 run, 20 sign-ins at 118–122 MB || Branch | `main` at `b314ad6` (+ docs) || Current phase / task | Responsive UI repair across all screens (owner request 2026-11-17, after n8n recovery) || Last verified completed | n8n recovery (#28, #29): WF-01 recipient-less events acknowledged; API memory fixed (heap 128 MB + glibc arena limits); prod E2E verified 2026-11-17 |# Naqsh execution tracker
 
 The single place that shows where the roadmap stands. Source of truth for phases, dependencies and acceptance criteria: `Procurement-System-Analysis-Updated.md` §23. Update this file in every phase PR.
 
@@ -104,15 +104,16 @@ Read this first after an interruption. Updated at every milestone.
 
 ## 5. Change log
 
-| Date       | Change                                                                                                                                                          |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-16 | Tracker created with F3. F3 implemented (`docs/auth.md`); CI gains the API build step.                                                                          |
-| 2026-11-16 | F3 merged (#8, `4355c9f`). A1 implemented (`docs/users-governance.md`).                                                                                         |
-| 2026-11-17 | A1 merged (#9, `a53d165`). A2 implemented (`docs/projects-suppliers.md`).                                                                                       |
-| 2026-11-17 | A2 merged (#10, `4cd7d5a`). B1 implemented (`docs/purchase-requests.md`); recovered after an unexpected shutdown.                                               |
-| 2026-11-17 | B1 merged (#11, `0964096`). B2 implemented (`docs/attachments.md`).                                                                                             |
-| 2026-11-17 | B2 merged (#12, `d2eae19`). D1 implemented (`docs/audit-viewer.md`); new event `audit.daily_pin`.                                                               |
-| 2026-11-17 | D1 merged (#13, `fb919ca`). D3 implemented (`docs/backup-restore.md`, `docs/runbooks/restore.md`); setting CFG-12.record_retention_years; OD-6, OD-7 added.     |
-| 2026-11-17 | D3 merged (#14, `1a937e6`). E2 implemented (`docs/reports.md`); Admin operational view hides amounts.                                                           |
-| 2026-11-17 | E2 merged (#15, `299b8bf`). Checkpoint: Group 2 complete except C1/C2 (OD-1) and D2.                                                                            |
-| 2026-11-17 | Railway billing verified paid; live n8n found in `friendly-clarity`; OD-4 resolved (ADR-N1-01). N1 implemented; DB sessions pinned to UTC (adapter offset bug). |
+| Date       | Change                                                                                                                                                                            |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-16 | Tracker created with F3. F3 implemented (`docs/auth.md`); CI gains the API build step.                                                                                            |
+| 2026-11-16 | F3 merged (#8, `4355c9f`). A1 implemented (`docs/users-governance.md`).                                                                                                           |
+| 2026-11-17 | A1 merged (#9, `a53d165`). A2 implemented (`docs/projects-suppliers.md`).                                                                                                         |
+| 2026-11-17 | A2 merged (#10, `4cd7d5a`). B1 implemented (`docs/purchase-requests.md`); recovered after an unexpected shutdown.                                                                 |
+| 2026-11-17 | B1 merged (#11, `0964096`). B2 implemented (`docs/attachments.md`).                                                                                                               |
+| 2026-11-17 | B2 merged (#12, `d2eae19`). D1 implemented (`docs/audit-viewer.md`); new event `audit.daily_pin`.                                                                                 |
+| 2026-11-17 | D1 merged (#13, `fb919ca`). D3 implemented (`docs/backup-restore.md`, `docs/runbooks/restore.md`); setting CFG-12.record_retention_years; OD-6, OD-7 added.                       |
+| 2026-11-17 | D3 merged (#14, `1a937e6`). E2 implemented (`docs/reports.md`); Admin operational view hides amounts.                                                                             |
+| 2026-11-17 | E2 merged (#15, `299b8bf`). Checkpoint: Group 2 complete except C1/C2 (OD-1) and D2.                                                                                              |
+| 2026-11-17 | Railway billing verified paid; live n8n found in `friendly-clarity`; OD-4 resolved (ADR-N1-01). N1 implemented; DB sessions pinned to UTC (adapter offset bug).                   |
+| 2026-11-17 | n8n recovery: #28 (WF-01 acknowledges recipient-less events; API heap 128 MB), #29 (glibc arena limits after Argon2 sign-ins ratcheted RSS to the 300 MB cap). Prod E2E verified. |
