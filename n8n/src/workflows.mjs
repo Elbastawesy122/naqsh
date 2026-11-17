@@ -1,9 +1,13 @@
-// Source of the n8n workflow exports (N1+, §18.2). `node n8n/build.mjs` writes n8n/workflows/*.json;
-// CI checks the committed files equal this output (`pnpm check:n8n-workflows`).
+// Source of the n8n workflow exports (N1, N2; §12.2, §18.2). `node n8n/build.mjs` writes
+// n8n/workflows/*.json; CI checks the committed files equal this output (`pnpm check:n8n-workflows`).
 //
-// Exports carry NO secrets and NO instance ids: credentials are referenced by name with the
-// placeholder id `@credential:<name>`, and instance settings by `@config:<key>`. The deploy script
-// (n8n/deploy.mjs) resolves both against the live instance and its environment.
+// Exports carry NO secrets and NO instance ids. Placeholders resolved by n8n/deploy.mjs:
+//   @credential:<name>  → the id of the n8n credential with that name
+//   @config:<key>       → a deploy-time setting (NAQSH_API_BASE, MAIL_FROM)
+//   @workflow:<name>    → the id of the Naqsh workflow with that name
+//
+// Every workflow: claim before each message (dedup), Resend Idempotency-Key, retries on the HTTP
+// nodes, failure → execution error → (WF-01) webhook 500 → backend retry, and errors → WF-04.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,141 +20,104 @@ export const CREDENTIALS = {
   naqshApi: 'Naqsh Integration API',
   resend: 'Resend API',
 };
+export const NAMES = {
+  wf01: 'Naqsh WF-01 Notification Dispatcher',
+  wf02: 'Naqsh WF-02 Periodic Reports',
+  wf03: 'Naqsh WF-03 Exceptions Monitor',
+  wf04: 'Naqsh WF-04 Error Handler',
+};
 const cred = (name) => ({ httpHeaderAuth: { id: `@credential:${name}`, name } });
-const config = (key) => `@config:${key}`;
-
 const API = "$('Config').first().json.naqsh_api_base";
-const httpDefaults = { timeout: 10_000 };
 
-const wf01 = {
-  name: 'WF-01 Notification Dispatcher',
+/** Deterministic node ids per workflow. */
+const ids = (wf) => {
+  let n = 0;
+  return () => `b7d0b0a1-${wf}${String(++n).padStart(2, '0')}-4000-8000-0000000000${wf}`;
+};
+
+const configNode = (id, position) => ({
+  id: id(),
+  name: 'Config',
+  type: 'n8n-nodes-base.set',
+  typeVersion: 3.4,
+  position,
+  parameters: {
+    mode: 'manual',
+    includeOtherFields: false,
+    assignments: {
+      assignments: [
+        { id: 'c1', name: 'naqsh_api_base', type: 'string', value: '@config:NAQSH_API_BASE' },
+        { id: 'c2', name: 'mail_from', type: 'string', value: '@config:MAIL_FROM' },
+      ],
+    },
+    options: {},
+  },
+});
+
+const ifEquals = (id, name, position, leftValue, rightValue) => ({
+  id: id(),
+  name,
+  type: 'n8n-nodes-base.if',
+  typeVersion: 2.2,
+  position,
+  parameters: {
+    conditions: {
+      options: { caseSensitive: true, leftValue: '', typeValidation: 'strict', version: 2 },
+      conditions: [
+        {
+          id: `${name}-c`,
+          leftValue,
+          rightValue,
+          operator: { type: 'string', operation: 'equals' },
+        },
+      ],
+      combinator: 'and',
+    },
+    options: {},
+  },
+});
+
+const apiCall = (id, name, position, { method, path, body }) => ({
+  id: id(),
+  name,
+  type: 'n8n-nodes-base.httpRequest',
+  typeVersion: 4.2,
+  position,
+  retryOnFail: true,
+  maxTries: 3,
+  waitBetweenTries: 2000,
+  parameters: {
+    method,
+    url: `={{ ${API} }}/integrations/v1${path}`,
+    authentication: 'genericCredentialType',
+    genericAuthType: 'httpHeaderAuth',
+    ...(body ? { sendBody: true, specifyBody: 'json', jsonBody: body } : {}),
+    options: { timeout: 10_000 },
+  },
+  credentials: cred(CREDENTIALS.naqshApi),
+});
+
+const codeNode = (id, name, position, file, mode = 'runOnceForAllItems') => ({
+  id: id(),
+  name,
+  type: 'n8n-nodes-base.code',
+  typeVersion: 2,
+  position,
+  parameters: { mode, jsCode: code(file) },
+});
+
+/**
+ * Send via Resend → Record sent | Record failed → Fail execution, after the node named `render`
+ * whose output holds delivery_id/to/subject/html/text/idempotency_key.
+ */
+const sendChain = (id, x, y, render) => ({
   nodes: [
     {
-      id: 'b7d0b0a1-0001-4000-8000-000000000001',
-      name: 'Webhook',
-      type: 'n8n-nodes-base.webhook',
-      typeVersion: 2,
-      position: [0, 300],
-      webhookId: 'naqsh-wf01',
-      parameters: {
-        httpMethod: 'POST',
-        path: 'naqsh-wf01',
-        authentication: 'headerAuth',
-        responseMode: 'lastNode',
-        responseData: 'noData',
-        options: {},
-      },
-      credentials: cred(CREDENTIALS.webhookToken),
-    },
-    {
-      id: 'b7d0b0a1-0002-4000-8000-000000000002',
-      name: 'Config',
-      type: 'n8n-nodes-base.set',
-      typeVersion: 3.4,
-      position: [220, 300],
-      parameters: {
-        mode: 'manual',
-        includeOtherFields: false,
-        assignments: {
-          assignments: [
-            { id: 'c1', name: 'naqsh_api_base', type: 'string', value: config('NAQSH_API_BASE') },
-            { id: 'c2', name: 'mail_from', type: 'string', value: config('MAIL_FROM') },
-          ],
-        },
-        options: {},
-      },
-    },
-    {
-      id: 'b7d0b0a1-0003-4000-8000-000000000003',
-      name: 'Validate event',
-      type: 'n8n-nodes-base.code',
-      typeVersion: 2,
-      position: [440, 300],
-      parameters: {
-        mode: 'runOnceForAllItems',
-        jsCode: code('wf01-validate.js'),
-      },
-    },
-    {
-      id: 'b7d0b0a1-0004-4000-8000-000000000004',
-      name: 'Needs email?',
-      type: 'n8n-nodes-base.if',
-      typeVersion: 2.2,
-      position: [660, 300],
-      parameters: {
-        conditions: {
-          options: { caseSensitive: true, leftValue: '', typeValidation: 'strict', version: 2 },
-          conditions: [
-            {
-              id: 'i1',
-              leftValue: '={{ $json.needs_email }}',
-              rightValue: '',
-              operator: { type: 'boolean', operation: 'true', singleValue: true },
-            },
-          ],
-          combinator: 'and',
-        },
-        options: {},
-      },
-    },
-    {
-      id: 'b7d0b0a1-0005-4000-8000-000000000005',
-      name: 'Claim delivery',
-      type: 'n8n-nodes-base.httpRequest',
-      typeVersion: 4.2,
-      position: [880, 200],
-      retryOnFail: true,
-      maxTries: 3,
-      waitBetweenTries: 2000,
-      parameters: {
-        method: 'POST',
-        url: `={{ ${API} }}/integrations/v1/deliveries/claim`,
-        authentication: 'genericCredentialType',
-        genericAuthType: 'httpHeaderAuth',
-        sendBody: true,
-        specifyBody: 'json',
-        jsonBody:
-          "={{ JSON.stringify({ event_id: $json.event_id, recipient: $json.recipient, channel: 'email' }) }}",
-        options: httpDefaults,
-      },
-      credentials: cred(CREDENTIALS.naqshApi),
-    },
-    {
-      id: 'b7d0b0a1-0006-4000-8000-000000000006',
-      name: 'Claimed?',
-      type: 'n8n-nodes-base.if',
-      typeVersion: 2.2,
-      position: [1100, 200],
-      parameters: {
-        conditions: {
-          options: { caseSensitive: true, leftValue: '', typeValidation: 'strict', version: 2 },
-          conditions: [
-            {
-              id: 'i2',
-              leftValue: '={{ $json.status }}',
-              rightValue: 'claimed',
-              operator: { type: 'string', operation: 'equals' },
-            },
-          ],
-          combinator: 'and',
-        },
-        options: {},
-      },
-    },
-    {
-      id: 'b7d0b0a1-0007-4000-8000-000000000007',
-      name: 'Render email',
-      type: 'n8n-nodes-base.code',
-      typeVersion: 2,
-      position: [1320, 100],
-      parameters: { mode: 'runOnceForAllItems', jsCode: code('wf01-render.js') },
-    },
-    {
-      id: 'b7d0b0a1-0008-4000-8000-000000000008',
+      id: id(),
       name: 'Send via Resend',
       type: 'n8n-nodes-base.httpRequest',
       typeVersion: 4.2,
-      position: [1540, 100],
+      position: [x, y],
       retryOnFail: true,
       maxTries: 2,
       waitBetweenTries: 3000,
@@ -172,67 +139,27 @@ const wf01 = {
       },
       credentials: cred(CREDENTIALS.resend),
     },
+    apiCall(id, 'Record sent', [x + 220, y - 100], {
+      method: 'POST',
+      path: `/deliveries/{{ $('${render}').item.json.delivery_id }}/result`,
+      body: "={{ JSON.stringify({ status: 'sent', provider_message_id: String($json.id) }) }}",
+    }),
+    apiCall(id, 'Record failed', [x + 220, y + 100], {
+      method: 'POST',
+      path: `/deliveries/{{ $('${render}').item.json.delivery_id }}/result`,
+      body: "={{ JSON.stringify({ status: 'failed', error: String(($json.error && $json.error.message) || 'Resend send failed').slice(0, 900) }) }}",
+    }),
     {
-      id: 'b7d0b0a1-0009-4000-8000-000000000009',
-      name: 'Record sent',
-      type: 'n8n-nodes-base.httpRequest',
-      typeVersion: 4.2,
-      position: [1760, 0],
-      retryOnFail: true,
-      maxTries: 3,
-      waitBetweenTries: 2000,
-      parameters: {
-        method: 'POST',
-        url: `={{ ${API} }}/integrations/v1/deliveries/{{ $('Render email').item.json.delivery_id }}/result`,
-        authentication: 'genericCredentialType',
-        genericAuthType: 'httpHeaderAuth',
-        sendBody: true,
-        specifyBody: 'json',
-        jsonBody:
-          "={{ JSON.stringify({ status: 'sent', provider_message_id: String($json.id) }) }}",
-        options: httpDefaults,
-      },
-      credentials: cred(CREDENTIALS.naqshApi),
-    },
-    {
-      id: 'b7d0b0a1-0010-4000-8000-000000000010',
-      name: 'Record failed',
-      type: 'n8n-nodes-base.httpRequest',
-      typeVersion: 4.2,
-      position: [1760, 200],
-      retryOnFail: true,
-      maxTries: 3,
-      waitBetweenTries: 2000,
-      parameters: {
-        method: 'POST',
-        url: `={{ ${API} }}/integrations/v1/deliveries/{{ $('Render email').item.json.delivery_id }}/result`,
-        authentication: 'genericCredentialType',
-        genericAuthType: 'httpHeaderAuth',
-        sendBody: true,
-        specifyBody: 'json',
-        jsonBody:
-          "={{ JSON.stringify({ status: 'failed', error: String(($json.error && $json.error.message) || 'Resend send failed').slice(0, 900) }) }}",
-        options: httpDefaults,
-      },
-      credentials: cred(CREDENTIALS.naqshApi),
-    },
-    {
-      id: 'b7d0b0a1-0011-4000-8000-000000000011',
+      id: id(),
       name: 'Fail execution',
       type: 'n8n-nodes-base.stopAndError',
       typeVersion: 1,
-      position: [1980, 200],
-      parameters: { errorMessage: 'Resend delivery failed; the backend will retry the event' },
+      position: [x + 440, y + 100],
+      parameters: { errorMessage: 'Resend delivery failed; it will be retried' },
     },
   ],
   connections: {
-    Webhook: { main: [[{ node: 'Config', type: 'main', index: 0 }]] },
-    Config: { main: [[{ node: 'Validate event', type: 'main', index: 0 }]] },
-    'Validate event': { main: [[{ node: 'Needs email?', type: 'main', index: 0 }]] },
-    'Needs email?': { main: [[{ node: 'Claim delivery', type: 'main', index: 0 }], []] },
-    'Claim delivery': { main: [[{ node: 'Claimed?', type: 'main', index: 0 }]] },
-    'Claimed?': { main: [[{ node: 'Render email', type: 'main', index: 0 }], []] },
-    'Render email': { main: [[{ node: 'Send via Resend', type: 'main', index: 0 }]] },
+    [render]: { main: [[{ node: 'Send via Resend', type: 'main', index: 0 }]] },
     'Send via Resend': {
       main: [
         [{ node: 'Record sent', type: 'main', index: 0 }],
@@ -241,14 +168,211 @@ const wf01 = {
     },
     'Record failed': { main: [[{ node: 'Fail execution', type: 'main', index: 0 }]] },
   },
-  // §12.6 hardening: keep failed executions (pruned at 14 days by the instance), not successful ones.
-  settings: {
-    executionOrder: 'v1',
-    saveDataSuccessExecution: 'none',
-    saveDataErrorExecution: 'all',
-    saveManualExecutions: false,
-    callerPolicy: 'workflowsFromSameOwner',
-  },
-};
+});
 
-export const WORKFLOWS = { 'wf-01-notification-dispatcher.json': wf01 };
+const link = (to) => ({ main: [[{ node: to, type: 'main', index: 0 }]] });
+const branch = (to) => ({ main: [[{ node: to, type: 'main', index: 0 }], []] });
+// §12.6 hardening: keep failed executions (pruned by the instance), not successful ones.
+const settings = (errorWorkflow = true) => ({
+  executionOrder: 'v1',
+  saveDataSuccessExecution: 'none',
+  saveDataErrorExecution: 'all',
+  saveManualExecutions: false,
+  callerPolicy: 'workflowsFromSameOwner',
+  ...(errorWorkflow ? { errorWorkflow: `@workflow:${NAMES.wf04}` } : {}),
+});
+const CLAIM_EVENT_BODY = (source) =>
+  `={{ JSON.stringify({ event_id: ${source}.event_id, recipient: ${source}.recipient, channel: 'email' }) }}`;
+
+// ---------------------------------------------------------------------------------------------
+// WF-01 Notification Dispatcher (N1): one signed event per webhook call.
+const wf01 = (() => {
+  const id = ids('01');
+  const send = sendChain(id, 1540, 100, 'Render email');
+  return {
+    name: NAMES.wf01,
+    nodes: [
+      {
+        id: id(),
+        name: 'Webhook',
+        type: 'n8n-nodes-base.webhook',
+        typeVersion: 2,
+        position: [0, 300],
+        webhookId: 'naqsh-wf01',
+        parameters: {
+          httpMethod: 'POST',
+          path: 'naqsh-wf01',
+          authentication: 'headerAuth',
+          responseMode: 'lastNode',
+          responseData: 'noData',
+          options: {},
+        },
+        credentials: cred(CREDENTIALS.webhookToken),
+      },
+      configNode(id, [220, 300]),
+      codeNode(id, 'Validate event', [440, 300], 'wf01-validate.js'),
+      ifEquals(id, 'Needs email?', [660, 300], '={{ $json.kind }}', 'email'),
+      apiCall(id, 'Claim delivery', [880, 200], {
+        method: 'POST',
+        path: '/deliveries/claim',
+        body: CLAIM_EVENT_BODY('$json'),
+      }),
+      ifEquals(id, 'Claimed?', [1100, 200], '={{ $json.status }}', 'claimed'),
+      codeNode(id, 'Render email', [1320, 100], 'wf01-render.js'),
+      ...send.nodes,
+      ifEquals(id, 'Period report?', [880, 420], '={{ $json.kind }}', 'report'),
+      {
+        id: id(),
+        name: 'Run WF-02',
+        type: 'n8n-nodes-base.executeWorkflow',
+        typeVersion: 1.3,
+        position: [1100, 420],
+        parameters: {
+          workflowId: { __rl: true, mode: 'id', value: `@workflow:${NAMES.wf02}` },
+          options: { waitForSubWorkflow: true },
+        },
+      },
+    ],
+    connections: {
+      Webhook: link('Config'),
+      Config: link('Validate event'),
+      'Validate event': link('Needs email?'),
+      'Needs email?': {
+        main: [
+          [{ node: 'Claim delivery', type: 'main', index: 0 }],
+          [{ node: 'Period report?', type: 'main', index: 0 }],
+        ],
+      },
+      'Period report?': branch('Run WF-02'),
+      'Claim delivery': link('Claimed?'),
+      'Claimed?': branch('Render email'),
+      ...send.connections,
+    },
+    settings: settings(),
+  };
+})();
+
+// ---------------------------------------------------------------------------------------------
+// WF-02 Periodic Reports (N2): started by WF-01 for report.period_closed, one item per recipient.
+// The backend decides when a period closes (CFG-13); WF-02 fetches the aggregate figures.
+const wf02 = (() => {
+  const id = ids('02');
+  const send = sendChain(id, 1320, 300, 'Render report');
+  return {
+    name: NAMES.wf02,
+    nodes: [
+      {
+        id: id(),
+        name: 'From WF-01',
+        type: 'n8n-nodes-base.executeWorkflowTrigger',
+        typeVersion: 1.2,
+        position: [0, 300],
+        parameters: { inputSource: 'passthrough' },
+      },
+      configNode(id, [220, 300]),
+      // Config replaced $json, so the claim reads the trigger items explicitly.
+      apiCall(id, 'Claim delivery', [440, 300], {
+        method: 'POST',
+        path: '/deliveries/claim',
+        body: CLAIM_EVENT_BODY("$('From WF-01').item.json"),
+      }),
+      ifEquals(id, 'Claimed?', [660, 300], '={{ $json.status }}', 'claimed'),
+      apiCall(id, 'Fetch report', [880, 300], {
+        method: 'GET',
+        path: '/reports/{{ $json.event.data.period }}',
+      }),
+      codeNode(id, 'Render report', [1100, 300], 'wf02-render-report.js', 'runOnceForEachItem'),
+      ...send.nodes,
+    ],
+    connections: {
+      'From WF-01': link('Config'),
+      Config: link('Claim delivery'),
+      'Claim delivery': link('Claimed?'),
+      'Claimed?': branch('Fetch report'),
+      'Fetch report': link('Render report'),
+      ...send.connections,
+    },
+    settings: settings(),
+  };
+})();
+
+// ---------------------------------------------------------------------------------------------
+// WF-03 Exceptions Monitor (N2): every 15 minutes, the alerts the backend says are due.
+const wf03 = (() => {
+  const id = ids('03');
+  const send = sendChain(id, 1540, 300, 'Render alert');
+  return {
+    name: NAMES.wf03,
+    nodes: [
+      {
+        id: id(),
+        name: 'Every 15 minutes',
+        type: 'n8n-nodes-base.scheduleTrigger',
+        typeVersion: 1.2,
+        position: [0, 300],
+        parameters: { rule: { interval: [{ field: 'minutes', minutesInterval: 15 }] } },
+      },
+      configNode(id, [220, 300]),
+      apiCall(id, 'Fetch exceptions', [440, 300], { method: 'GET', path: '/exceptions' }),
+      codeNode(id, 'Fan out alerts', [660, 300], 'wf03-fanout.js'),
+      apiCall(id, 'Claim alert', [880, 300], {
+        method: 'POST',
+        path: '/deliveries/claim',
+        body: "={{ JSON.stringify({ alert_key: $json.alert_key, recipient: $json.recipient, channel: 'email' }) }}",
+      }),
+      ifEquals(id, 'Claimed?', [1100, 300], '={{ $json.status }}', 'claimed'),
+      codeNode(id, 'Render alert', [1320, 300], 'wf03-render-alert.js'),
+      ...send.nodes,
+    ],
+    connections: {
+      'Every 15 minutes': link('Config'),
+      Config: link('Fetch exceptions'),
+      'Fetch exceptions': link('Fan out alerts'),
+      'Fan out alerts': link('Claim alert'),
+      'Claim alert': link('Claimed?'),
+      'Claimed?': branch('Render alert'),
+      ...send.connections,
+    },
+    settings: settings(),
+  };
+})();
+
+// ---------------------------------------------------------------------------------------------
+// WF-04 Error Handler (N2): error workflow of WF-01..03. Records the failure in Naqsh, which tells
+// Admins in-app at once and alerts them by email through WF-03 (WORKFLOW_FAILED).
+const wf04 = (() => {
+  const id = ids('04');
+  return {
+    name: NAMES.wf04,
+    nodes: [
+      {
+        id: id(),
+        name: 'On workflow error',
+        type: 'n8n-nodes-base.errorTrigger',
+        typeVersion: 1,
+        position: [0, 300],
+        parameters: {},
+      },
+      configNode(id, [220, 300]),
+      codeNode(id, 'Build failure record', [440, 300], 'wf04-failure.js'),
+      apiCall(id, 'Record failure', [660, 300], {
+        method: 'POST',
+        path: '/failures',
+        body: '={{ JSON.stringify($json) }}',
+      }),
+    ],
+    connections: {
+      'On workflow error': link('Config'),
+      Config: link('Build failure record'),
+      'Build failure record': link('Record failure'),
+    },
+    settings: settings(false),
+  };
+})();
+
+export const WORKFLOWS = {
+  'wf-01-notification-dispatcher.json': wf01,
+  'wf-02-periodic-reports.json': wf02,
+  'wf-03-exceptions-monitor.json': wf03,
+  'wf-04-error-handler.json': wf04,
+};

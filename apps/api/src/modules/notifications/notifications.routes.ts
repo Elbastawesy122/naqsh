@@ -4,6 +4,9 @@ import {
   AcknowledgeFailureRequest,
   ClaimDeliveryRequest,
   DeliveryResultRequest,
+  ExceptionsResponse,
+  WorkflowFailureRequest,
+  WorkflowFailureResponse,
   IntegrationEventDto,
   NotificationDto,
 } from '@naqsh/contracts';
@@ -21,6 +24,12 @@ import {
 } from '../../core/index.js';
 import type { IntegrationRoute } from './integration.router.js';
 import { claimDelivery, recordDeliveryResult } from './integration.service.js';
+import {
+  claimAlert,
+  dueAlerts,
+  periodReport,
+  recordWorkflowFailure,
+} from './monitoring.service.js';
 
 const actorOf = ({ session }: HandlerArgs): AuthSession => {
   if (!session) throw new AppError('UNAUTHENTICATED');
@@ -226,11 +235,18 @@ export const createIntegrationRoutes = (): readonly IntegrationRoute[] => [
     handler: async ({ deps, body, res, now }) => {
       const input = ClaimDeliveryRequest.parse(body);
       res.json(
-        await claimDelivery(
-          deps.db,
-          { eventId: input.event_id, recipientUserId: input.recipient },
-          now,
-        ),
+        'event_id' in input
+          ? await claimDelivery(
+              deps.db,
+              { eventId: input.event_id, recipientUserId: input.recipient },
+              now,
+            )
+          : await claimAlert(
+              deps.db,
+              { alertKey: input.alert_key, recipientUserId: input.recipient },
+              now,
+              deps.logger,
+            ),
       );
     },
   },
@@ -245,6 +261,30 @@ export const createIntegrationRoutes = (): readonly IntegrationRoute[] => [
         now,
       );
       res.status(204).end();
+    },
+  },
+  {
+    method: 'GET',
+    path: '/integrations/v1/reports/{period}',
+    handler: async ({ deps, req, res, now }) => {
+      const raw = req.params['period'];
+      const period = typeof raw === 'string' ? raw : '';
+      res.json(await periodReport(deps, period, now));
+    },
+  },
+  {
+    method: 'GET',
+    path: '/integrations/v1/exceptions',
+    handler: async ({ deps, res, now }) => {
+      res.json(ExceptionsResponse.parse({ items: await dueAlerts(deps.db, now, deps.logger) }));
+    },
+  },
+  {
+    method: 'POST',
+    path: '/integrations/v1/failures',
+    handler: async ({ deps, body, res, now }) => {
+      const status = await recordWorkflowFailure(deps.db, WorkflowFailureRequest.parse(body), now);
+      res.status(status === 'recorded' ? 201 : 200).json(WorkflowFailureResponse.parse({ status }));
     },
   },
 ];

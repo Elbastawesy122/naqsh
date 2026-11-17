@@ -131,3 +131,48 @@ goes only to Resend test addresses or the Resend account owner (§12.1).
 | Wrong signature/key refused                                       | missing / malformed / unknown / out-of-scope key tests; WF-01 Header Auth                          |
 | n8n key refused on business routes and from the public web origin | "does not accept the n8n key on business routes"; browser-Origin refusal test                      |
 | T-08                                                              | §1: public path with ADR-N1-01 controls; ND-34 header plus claim authority                         |
+
+## 8. N2: scheduling, escalation and monitoring
+
+Business timing stays in the backend (§12.2). The scheduler writes events, and n8n only delivers
+them. Every generator has a deterministic idempotency key, so a rerun or a second instance writes
+nothing new.
+
+| Job (every 15 min)             | Writes                                                               | Rule source                                                                                                                                           |
+| ------------------------------ | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `notifications.follow-up`      | `approval.reminder_due:{step}:{n}`, `approval.step_escalated:{step}` | F5 `evaluateStepFollowUp` (CFG-04/05/06). Recipients come from F5 `determineEligibleApprovers` (principal + effective delegates, never the requester) |
+|                                | `delegation.expiring_soon:{id}`, `delegation.ended:{id}:EXPIRED`     | F5 `evaluateDelegationExpiry` (CFG-07). Delegator and delegate                                                                                        |
+| `notifications.report-periods` | `report.period_closed:{period}`                                      | CFG-13 day/time (Riyadh) for weekly; first business day (CFG-04) for monthly; CFG-13 roles                                                            |
+
+- After downtime, only the **latest** due reminder is written (no burst). A period that closed more
+  than 24 h ago is not reported (no backfill).
+- Escalation is a notification only. The tests assert that the step, approver and order are
+  unchanged.
+- Reminders expire after 24 h (a stale reminder becomes EXPIRED, §12.7).
+
+### Integration endpoints
+
+| Endpoint                                 | Scope             | Behaviour                                                                                                                                                                                                                                                                     |
+| ---------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /integrations/v1/reports/{period}`  | `reports:read`    | Aggregates of a **closed** period (E2 `periodSummary`). 409 if the period hasn't ended, 404 for an invalid label                                                                                                                                                              |
+| `GET /integrations/v1/exceptions`        | `exceptions:read` | Open exceptions with the alert due now (`alert:<key>:<n>`, n = CFG-15 intervals since first seen) and the recipients not yet told. Types: OUTBOX_DEAD, OUTBOX_BACKLOG (> 30 min), BACKUP_FAILED, WORKFLOW_FAILED (unacknowledged), REVIEW_FLAG_OPEN (> 24 h, Finance Manager) |
+| `POST /integrations/v1/deliveries/claim` | `deliveries`      | Also accepts `{alert_key, recipient}`. Only a currently due alert and listed recipient can be claimed. Same CLAIMED/SENT/FAILED rules                                                                                                                                         |
+| `POST /integrations/v1/failures`         | `failures:write`  | Records once (unique workflow + execution, `duplicate` otherwise) and notifies Admins in-app at once                                                                                                                                                                          |
+
+### Workflows
+
+| Workflow                            | Trigger                                     | Flow                                                                                    |
+| ----------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Naqsh WF-01 Notification Dispatcher | Webhook                                     | email events; `audit.daily_pin` emailed (D1 recipients); `report.period_closed` → WF-02 |
+| Naqsh WF-02 Periodic Reports        | Execute Workflow (from WF-01)               | claim → fetch period figures → Arabic report → Resend → record                          |
+| Naqsh WF-03 Exceptions Monitor      | Schedule, every 15 min                      | fetch due alerts → claim each (alert, recipient) → Arabic alert → Resend → record       |
+| Naqsh WF-04 Error Handler           | Error Trigger (error workflow of WF-01..03) | build failure record (message only) → `POST /failures`                                  |
+
+**Spec deviations (documented):**
+
+- WF-02 doesn't run its own n8n schedule. The backend decides period close (CFG-13 is configurable
+  and uses the business-day calendar) and WF-01 hands the event to WF-02. This is the same
+  principle as reminders (§12.2), and it gives "once per period" through the idempotency key and
+  claims.
+- The daily audit pin is emailed by WF-01, because D1 emits it as an event with backend-chosen
+  recipients, rather than through WF-03 polling.

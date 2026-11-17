@@ -1,8 +1,8 @@
 {
-  "name": "WF-01 Notification Dispatcher",
+  "name": "Naqsh WF-01 Notification Dispatcher",
   "nodes": [
     {
-      "id": "b7d0b0a1-0001-4000-8000-000000000001",
+      "id": "b7d0b0a1-0105-4000-8000-000000000001",
       "name": "Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -27,7 +27,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0002-4000-8000-000000000002",
+      "id": "b7d0b0a1-0106-4000-8000-000000000001",
       "name": "Config",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -58,7 +58,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0003-4000-8000-000000000003",
+      "id": "b7d0b0a1-0107-4000-8000-000000000001",
       "name": "Validate event",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -68,11 +68,11 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// WF-01 \"Validate event\" (n8n Code node, Run Once for All Items). Plain JS, no require().\n// Input: the webhook item. Output: one item per recipient for email events, or a single\n// `needs_email: false` item for events WF-01 acknowledges without email. Anything else throws, so\n// the execution fails, the webhook answers 500 and the backend retries / marks DEAD (§12.7).\n// Addresses and content are NOT taken from here: the claim response is authoritative (ADR-N1-01).\nconst EMAIL_EVENTS = new Set([\n  'request.submitted',\n  'approval.step_assigned',\n  'request.approved',\n  'request.rejected',\n  'request.withdrawn',\n  'request.cancelled',\n  'request.resubmitted',\n  'request.blocked',\n  'approval.reminder_due',\n  'approval.step_escalated',\n  'delegation.activated',\n  'delegation.expiring_soon',\n  'delegation.ended',\n  'supplier.pending_approval',\n  'supplier.suspended',\n  'review_flag.created',\n  'integration.event_dead',\n]);\n// Consumed elsewhere: AI (AI1+), WF-03 via /exceptions (N2), WF-02 schedule (N2).\nconst ACK_ONLY_EVENTS = new Set(['attachment.accepted', 'audit.daily_pin', 'report.period_closed']);\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\n\nconst item = $('Webhook').first();\nconst body = (item && item.json && item.json.body) || {};\nif (!UUID.test(String(body.event_id))) throw new Error('Invalid envelope: event_id');\nif (typeof body.event_type !== 'string') throw new Error('Invalid envelope: event_type');\nif (body.event_version !== 1) {\n  throw new Error(`Unsupported event_version ${String(body.event_version)} for ${body.event_type}`);\n}\nif (ACK_ONLY_EVENTS.has(body.event_type)) {\n  return [{ json: { needs_email: false, event_id: body.event_id, event_type: body.event_type } }];\n}\nif (!EMAIL_EVENTS.has(body.event_type)) throw new Error(`Unknown event_type ${body.event_type}`);\nif (!Array.isArray(body.recipients) || body.recipients.length === 0) {\n  throw new Error('Invalid envelope: recipients');\n}\nconst seen = new Set();\nconst out = [];\nfor (const recipient of body.recipients) {\n  const id = recipient && recipient.user_id;\n  if (!UUID.test(String(id))) throw new Error('Invalid envelope: recipient user_id');\n  if (seen.has(id)) continue;\n  seen.add(id);\n  out.push({ json: { needs_email: true, event_id: body.event_id, recipient: id } });\n}\nreturn out;\n"
+        "jsCode": "// WF-01 \"Validate event\" (n8n Code node, Run Once for All Items). Plain JS, no require().\n// Input: the webhook item. Output items carry `kind`:\n//   'email'  one item per recipient (WF-01 claims, renders and sends);\n//   'report' one item per recipient of report.period_closed (handed to WF-02, N2);\n//   'ack'    a single item for events consumed elsewhere (acknowledged without email). Anything else throws, so\n// the execution fails, the webhook answers 500 and the backend retries / marks DEAD (§12.7).\n// Addresses and content are NOT taken from here: the claim response is authoritative (ADR-N1-01).\nconst EMAIL_EVENTS = new Set([\n  'request.submitted',\n  'approval.step_assigned',\n  'request.approved',\n  'request.rejected',\n  'request.withdrawn',\n  'request.cancelled',\n  'request.resubmitted',\n  'request.blocked',\n  'approval.reminder_due',\n  'approval.step_escalated',\n  'delegation.activated',\n  'delegation.expiring_soon',\n  'delegation.ended',\n  'supplier.pending_approval',\n  'supplier.suspended',\n  'review_flag.created',\n  'integration.event_dead',\n  // D1 daily pin of the audit chain (§11.3): recipients chosen by the backend (Auditor, SM).\n  'audit.daily_pin',\n]);\nconst REPORT_EVENTS = new Set(['report.period_closed']);\n// Consumed elsewhere: AI capabilities (AI1+).\nconst ACK_ONLY_EVENTS = new Set(['attachment.accepted']);\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\n\nconst item = $('Webhook').first();\nconst body = (item && item.json && item.json.body) || {};\nif (!UUID.test(String(body.event_id))) throw new Error('Invalid envelope: event_id');\nif (typeof body.event_type !== 'string') throw new Error('Invalid envelope: event_type');\nif (body.event_version !== 1) {\n  throw new Error(`Unsupported event_version ${String(body.event_version)} for ${body.event_type}`);\n}\nif (ACK_ONLY_EVENTS.has(body.event_type)) {\n  return [{ json: { kind: 'ack', event_id: body.event_id, event_type: body.event_type } }];\n}\nconst kind = REPORT_EVENTS.has(body.event_type) ? 'report' : 'email';\nif (kind === 'email' && !EMAIL_EVENTS.has(body.event_type)) {\n  throw new Error(`Unknown event_type ${body.event_type}`);\n}\nif (!Array.isArray(body.recipients) || body.recipients.length === 0) {\n  throw new Error('Invalid envelope: recipients');\n}\nconst seen = new Set();\nconst out = [];\nfor (const recipient of body.recipients) {\n  const id = recipient && recipient.user_id;\n  if (!UUID.test(String(id))) throw new Error('Invalid envelope: recipient user_id');\n  if (seen.has(id)) continue;\n  seen.add(id);\n  out.push({ json: { kind, event_id: body.event_id, recipient: id } });\n}\nreturn out;\n"
       }
     },
     {
-      "id": "b7d0b0a1-0004-4000-8000-000000000004",
+      "id": "b7d0b0a1-0108-4000-8000-000000000001",
       "name": "Needs email?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -90,13 +90,12 @@
           },
           "conditions": [
             {
-              "id": "i1",
-              "leftValue": "={{ $json.needs_email }}",
-              "rightValue": "",
+              "id": "Needs email?-c",
+              "leftValue": "={{ $json.kind }}",
+              "rightValue": "email",
               "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
+                "type": "string",
+                "operation": "equals"
               }
             }
           ],
@@ -106,7 +105,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0005-4000-8000-000000000005",
+      "id": "b7d0b0a1-0109-4000-8000-000000000001",
       "name": "Claim delivery",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -137,7 +136,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0006-4000-8000-000000000006",
+      "id": "b7d0b0a1-0110-4000-8000-000000000001",
       "name": "Claimed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -155,7 +154,7 @@
           },
           "conditions": [
             {
-              "id": "i2",
+              "id": "Claimed?-c",
               "leftValue": "={{ $json.status }}",
               "rightValue": "claimed",
               "operator": {
@@ -170,7 +169,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0007-4000-8000-000000000007",
+      "id": "b7d0b0a1-0111-4000-8000-000000000001",
       "name": "Render email",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -180,11 +179,11 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// WF-01 \"Render email\" (n8n Code node, Run Once for All Items). Plain JS, no require().\n// Input: claim responses with status `claimed` (authoritative recipient + event from the backend).\n// Output per item: { delivery_id, to, subject, html, text, idempotency_key }.\n// Rules (§12.5): Arabic, RTL, short; no sensitive details beyond what the event carries; the\n// details are seen after signing in, through links.primary.\nconst esc = (value) =>\n  String(value === null || value === undefined ? '' : value)\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;')\n    .replace(/'/g, '&#39;');\nconst clip = (value, max) => {\n  const s = String(value === null || value === undefined ? '' : value);\n  return s.length > max ? `${s.slice(0, max - 1)}…` : s;\n};\nconst AUTHORITY = { PM: 'مدير المشروع', FINANCE: 'المدير المالي', CEO: 'الرئيس التنفيذي' };\nconst BLOCK = { SUPPLIER_SUSPENDED: 'إيقاف المورد', NO_ELIGIBLE_APPROVER: 'عدم وجود معتمد مؤهل' };\nconst FLAG = {\n  POSSIBLE_DUPLICATE: 'احتمال تكرار',\n  POSSIBLE_SPLIT: 'احتمال تجزئة',\n  POSSIBLE_RELATED: 'طلب ذو صلة محتملة',\n};\nconst day = (iso) => (iso ? String(iso).slice(0, 10) : '');\n\nconst TEMPLATES = {\n  'request.submitted': (d) => [\n    `طلب شراء جديد: ${d.request_no}`,\n    [\n      `قُدّم طلب الشراء ${d.request_no} (${d.title}) لمشروع ${d.project_name} بمبلغ ${d.total_amount} ر.س.`,\n    ],\n  ],\n  'approval.step_assigned': (d) => [\n    `طلب بانتظار اعتمادك: ${d.request_no}`,\n    [\n      `طلب الشراء ${d.request_no} (${d.title}) بمبلغ ${d.total_amount} ر.س بانتظار قرارك في مرحلة: ${d.step_label}.`,\n      d.acting_for ? `أنت تعمل نيابةً عن: ${d.acting_for}.` : null,\n    ],\n  ],\n  'request.approved': (d) => [\n    `تم اعتماد الطلب ${d.request_no}`,\n    [`اكتمل اعتماد طلب الشراء ${d.request_no} (${d.title}).`],\n  ],\n  'request.rejected': (d) => [\n    `تم رفض الطلب ${d.request_no}`,\n    [\n      `رُفض طلب الشراء ${d.request_no} (${d.title}) في مرحلة: ${d.step_label}.`,\n      `السبب: ${clip(d.reason, 300)}`,\n    ],\n  ],\n  'request.withdrawn': (d) => [\n    `تم سحب الطلب ${d.request_no}`,\n    [\n      `سُحب طلب الشراء ${d.request_no} (${d.title}).`,\n      d.reason ? `السبب: ${clip(d.reason, 300)}` : null,\n    ],\n  ],\n  'request.cancelled': (d) => [\n    `تم إلغاء الطلب ${d.request_no}`,\n    [\n      `أُلغي طلب الشراء ${d.request_no} (${d.title})${d.cancelled_after_approval ? ' بعد اعتماده' : ''}.`,\n      `السبب: ${clip(d.reason, 300)}`,\n    ],\n  ],\n  'request.resubmitted': (d) => [\n    `أُعيد تقديم الطلب ${d.request_no}`,\n    [`أُعيد تقديم طلب الشراء ${d.request_no} (الدورة ${d.cycle_no}).`],\n  ],\n  'request.blocked': (d) => [\n    `الطلب ${d.request_no} متوقف`,\n    [\n      `توقف طلب الشراء ${d.request_no} بسبب ${BLOCK[d.block_reason] || d.block_reason}. يلزم إجراء من المختص.`,\n    ],\n  ],\n  'approval.reminder_due': (d) => [\n    `تذكير: الطلب ${d.request_no} بانتظار اعتمادك`,\n    [\n      `ما زال طلب الشراء ${d.request_no} بانتظار قرارك في مرحلة: ${d.step_label} منذ ${day(d.waiting_since)} (تذكير رقم ${d.reminder_no}).`,\n    ],\n  ],\n  'approval.step_escalated': (d) => [\n    `تصعيد: الطلب ${d.request_no} متأخر`,\n    [\n      `تأخر طلب الشراء ${d.request_no} في مرحلة: ${d.step_label} لمدة ${d.waiting_hours} ساعة.`,\n      'هذا إبلاغ فقط: لا يغيّر المعتمد ولا المرحلة.',\n    ],\n  ],\n  'delegation.activated': (d) => [\n    `تفعيل تفويض: ${AUTHORITY[d.authority] || d.authority}`,\n    [\n      `فُعّل تفويض صلاحية ${AUTHORITY[d.authority] || d.authority} من ${day(d.starts_at)} إلى ${day(d.ends_at)}.`,\n    ],\n  ],\n  'delegation.expiring_soon': (d) => [\n    `قرب انتهاء تفويض: ${AUTHORITY[d.authority] || d.authority}`,\n    [`ينتهي تفويض صلاحية ${AUTHORITY[d.authority] || d.authority} في ${day(d.ends_at)}.`],\n  ],\n  'delegation.ended': (d) => [\n    `انتهاء تفويض: ${AUTHORITY[d.authority] || d.authority}`,\n    [\n      `انتهى تفويض صلاحية ${AUTHORITY[d.authority] || d.authority}${d.ended_reason === 'ENDED_EARLY' ? ' قبل موعده' : ''}.`,\n    ],\n  ],\n  'supplier.pending_approval': (d) => [\n    `مورد بانتظار الاعتماد: ${d.name}`,\n    [`أُضيف المورد ${d.name} وهو بانتظار الاعتماد.`],\n  ],\n  'supplier.suspended': (d) => [\n    `إيقاف مورد: ${d.name}`,\n    [`أُوقف المورد ${d.name}. الطلبات المرتبطة به قد تتوقف.`],\n  ],\n  'review_flag.created': (d) => [\n    `تنبيه مراجعة على الطلب ${d.request_no}`,\n    [\n      `يوجد تنبيه مراجعة (${FLAG[d.flag_type] || d.flag_type}) على الطلب ${d.request_no}${d.related_request_no ? ` مرتبط بالطلب ${d.related_request_no}` : ''}. هذا تنبيه للمراجعة وليس حكمًا.`,\n    ],\n  ],\n  'integration.event_dead': (d) => [\n    `تعذّر توصيل إشعار (${d.event_type})`,\n    [\n      `تعذّر توصيل الحدث ${d.event_id} من نوع ${d.event_type} بعد كل المحاولات.`,\n      `آخر خطأ: ${clip(d.last_error, 300)}`,\n    ],\n  ],\n};\n\nreturn $input.all().map((item) => {\n  const claim = item.json;\n  if (claim.status !== 'claimed') throw new Error('Render received an unclaimed delivery');\n  const template = TEMPLATES[claim.event.event_type];\n  if (!template) throw new Error(`No template for ${claim.event.event_type}`);\n  const [subject, lines] = template(claim.event.data || {});\n  const paragraphs = lines.filter(Boolean);\n  const link = claim.event.links && claim.event.links.primary;\n  const safeLink = typeof link === 'string' && /^https?:\\/\\//.test(link) ? link : null;\n  const greeting = `مرحبًا ${claim.recipient.name}،`;\n  const urgent =\n    claim.event.priority === 'urgent' ? '<p style=\"color:#b42318;font-weight:bold\">عاجل</p>' : '';\n  const html = [\n    '<!doctype html><html lang=\"ar\" dir=\"rtl\"><body style=\"font-family:Tahoma,Arial,sans-serif;direction:rtl;text-align:right;line-height:1.7\">',\n    urgent,\n    `<p>${esc(greeting)}</p>`,\n    ...paragraphs.map((p) => `<p>${esc(p)}</p>`),\n    safeLink ? `<p><a href=\"${esc(safeLink)}\">عرض التفاصيل في نقش</a></p>` : '',\n    '<p style=\"color:#667085;font-size:12px\">رسالة آلية من نظام نقش للمشتريات. التفاصيل تظهر بعد تسجيل الدخول.</p>',\n    '</body></html>',\n  ].join('');\n  const text = [greeting, ...paragraphs, safeLink ? `التفاصيل: ${safeLink}` : '']\n    .filter(Boolean)\n    .join('\\n');\n  return {\n    json: {\n      delivery_id: claim.delivery_id,\n      to: claim.recipient.email,\n      subject: clip(`نقش | ${subject}`, 180),\n      html,\n      text,\n      idempotency_key: `naqsh-${claim.event.event_id}-${claim.delivery_id}`,\n    },\n    pairedItem: item.pairedItem,\n  };\n});\n"
+        "jsCode": "// WF-01 \"Render email\" (n8n Code node, Run Once for All Items). Plain JS, no require().\n// Input: claim responses with status `claimed` (authoritative recipient + event from the backend).\n// Output per item: { delivery_id, to, subject, html, text, idempotency_key }.\n// Rules (§12.5): Arabic, RTL, short; no sensitive details beyond what the event carries; the\n// details are seen after signing in, through links.primary.\nconst esc = (value) =>\n  String(value === null || value === undefined ? '' : value)\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;')\n    .replace(/'/g, '&#39;');\nconst clip = (value, max) => {\n  const s = String(value === null || value === undefined ? '' : value);\n  return s.length > max ? `${s.slice(0, max - 1)}…` : s;\n};\nconst AUTHORITY = { PM: 'مدير المشروع', FINANCE: 'المدير المالي', CEO: 'الرئيس التنفيذي' };\nconst BLOCK = { SUPPLIER_SUSPENDED: 'إيقاف المورد', NO_ELIGIBLE_APPROVER: 'عدم وجود معتمد مؤهل' };\nconst FLAG = {\n  POSSIBLE_DUPLICATE: 'احتمال تكرار',\n  POSSIBLE_SPLIT: 'احتمال تجزئة',\n  POSSIBLE_RELATED: 'طلب ذو صلة محتملة',\n};\nconst day = (iso) => (iso ? String(iso).slice(0, 10) : '');\n\nconst TEMPLATES = {\n  'request.submitted': (d) => [\n    `طلب شراء جديد: ${d.request_no}`,\n    [\n      `قُدّم طلب الشراء ${d.request_no} (${d.title}) لمشروع ${d.project_name} بمبلغ ${d.total_amount} ر.س.`,\n    ],\n  ],\n  'approval.step_assigned': (d) => [\n    `طلب بانتظار اعتمادك: ${d.request_no}`,\n    [\n      `طلب الشراء ${d.request_no} (${d.title}) بمبلغ ${d.total_amount} ر.س بانتظار قرارك في مرحلة: ${d.step_label}.`,\n      d.acting_for ? `أنت تعمل نيابةً عن: ${d.acting_for}.` : null,\n    ],\n  ],\n  'request.approved': (d) => [\n    `تم اعتماد الطلب ${d.request_no}`,\n    [`اكتمل اعتماد طلب الشراء ${d.request_no} (${d.title}).`],\n  ],\n  'request.rejected': (d) => [\n    `تم رفض الطلب ${d.request_no}`,\n    [\n      `رُفض طلب الشراء ${d.request_no} (${d.title}) في مرحلة: ${d.step_label}.`,\n      `السبب: ${clip(d.reason, 300)}`,\n    ],\n  ],\n  'request.withdrawn': (d) => [\n    `تم سحب الطلب ${d.request_no}`,\n    [\n      `سُحب طلب الشراء ${d.request_no} (${d.title}).`,\n      d.reason ? `السبب: ${clip(d.reason, 300)}` : null,\n    ],\n  ],\n  'request.cancelled': (d) => [\n    `تم إلغاء الطلب ${d.request_no}`,\n    [\n      `أُلغي طلب الشراء ${d.request_no} (${d.title})${d.cancelled_after_approval ? ' بعد اعتماده' : ''}.`,\n      `السبب: ${clip(d.reason, 300)}`,\n    ],\n  ],\n  'request.resubmitted': (d) => [\n    `أُعيد تقديم الطلب ${d.request_no}`,\n    [`أُعيد تقديم طلب الشراء ${d.request_no} (الدورة ${d.cycle_no}).`],\n  ],\n  'request.blocked': (d) => [\n    `الطلب ${d.request_no} متوقف`,\n    [\n      `توقف طلب الشراء ${d.request_no} بسبب ${BLOCK[d.block_reason] || d.block_reason}. يلزم إجراء من المختص.`,\n    ],\n  ],\n  'approval.reminder_due': (d) => [\n    `تذكير: الطلب ${d.request_no} بانتظار اعتمادك`,\n    [\n      `ما زال طلب الشراء ${d.request_no} بانتظار قرارك في مرحلة: ${d.step_label} منذ ${day(d.waiting_since)} (تذكير رقم ${d.reminder_no}).`,\n    ],\n  ],\n  'approval.step_escalated': (d) => [\n    `تصعيد: الطلب ${d.request_no} متأخر`,\n    [\n      `تأخر طلب الشراء ${d.request_no} في مرحلة: ${d.step_label} لمدة ${d.waiting_hours} ساعة.`,\n      'هذا إبلاغ فقط: لا يغيّر المعتمد ولا المرحلة.',\n    ],\n  ],\n  'delegation.activated': (d) => [\n    `تفعيل تفويض: ${AUTHORITY[d.authority] || d.authority}`,\n    [\n      `فُعّل تفويض صلاحية ${AUTHORITY[d.authority] || d.authority} من ${day(d.starts_at)} إلى ${day(d.ends_at)}.`,\n    ],\n  ],\n  'delegation.expiring_soon': (d) => [\n    `قرب انتهاء تفويض: ${AUTHORITY[d.authority] || d.authority}`,\n    [`ينتهي تفويض صلاحية ${AUTHORITY[d.authority] || d.authority} في ${day(d.ends_at)}.`],\n  ],\n  'delegation.ended': (d) => [\n    `انتهاء تفويض: ${AUTHORITY[d.authority] || d.authority}`,\n    [\n      `انتهى تفويض صلاحية ${AUTHORITY[d.authority] || d.authority}${d.ended_reason === 'ENDED_EARLY' ? ' قبل موعده' : ''}.`,\n    ],\n  ],\n  'supplier.pending_approval': (d) => [\n    `مورد بانتظار الاعتماد: ${d.name}`,\n    [`أُضيف المورد ${d.name} وهو بانتظار الاعتماد.`],\n  ],\n  'supplier.suspended': (d) => [\n    `إيقاف مورد: ${d.name}`,\n    [`أُوقف المورد ${d.name}. الطلبات المرتبطة به قد تتوقف.`],\n  ],\n  'review_flag.created': (d) => [\n    `تنبيه مراجعة على الطلب ${d.request_no}`,\n    [\n      `يوجد تنبيه مراجعة (${FLAG[d.flag_type] || d.flag_type}) على الطلب ${d.request_no}${d.related_request_no ? ` مرتبط بالطلب ${d.related_request_no}` : ''}. هذا تنبيه للمراجعة وليس حكمًا.`,\n    ],\n  ],\n  'audit.daily_pin': (d) => [\n    `التثبيت اليومي لسجل التدقيق ${d.pin_date}`,\n    [\n      d.chain_valid\n        ? 'سلامة سلسلة سجل التدقيق: سليمة.'\n        : 'تحذير: فشل التحقق من سلامة سلسلة سجل التدقيق. يلزم تحقيق فوري.',\n      `آخر تسلسل: ${d.last_seq}`,\n      `البصمة (SHA-256): ${d.last_hash}`,\n      'احتفظ بهذه الرسالة: تتيح اكتشاف أي إعادة كتابة لاحقة للسجل.',\n    ],\n  ],\n  'integration.event_dead': (d) => [\n    `تعذّر توصيل إشعار (${d.event_type})`,\n    [\n      `تعذّر توصيل الحدث ${d.event_id} من نوع ${d.event_type} بعد كل المحاولات.`,\n      `آخر خطأ: ${clip(d.last_error, 300)}`,\n    ],\n  ],\n};\n\nreturn $input.all().map((item) => {\n  const claim = item.json;\n  if (claim.status !== 'claimed') throw new Error('Render received an unclaimed delivery');\n  const template = TEMPLATES[claim.event.event_type];\n  if (!template) throw new Error(`No template for ${claim.event.event_type}`);\n  const [subject, lines] = template(claim.event.data || {});\n  const paragraphs = lines.filter(Boolean);\n  const link = claim.event.links && claim.event.links.primary;\n  const safeLink = typeof link === 'string' && /^https?:\\/\\//.test(link) ? link : null;\n  const greeting = `مرحبًا ${claim.recipient.name}،`;\n  const urgent =\n    claim.event.priority === 'urgent' ? '<p style=\"color:#b42318;font-weight:bold\">عاجل</p>' : '';\n  const html = [\n    '<!doctype html><html lang=\"ar\" dir=\"rtl\"><body style=\"font-family:Tahoma,Arial,sans-serif;direction:rtl;text-align:right;line-height:1.7\">',\n    urgent,\n    `<p>${esc(greeting)}</p>`,\n    ...paragraphs.map((p) => `<p>${esc(p)}</p>`),\n    safeLink ? `<p><a href=\"${esc(safeLink)}\">عرض التفاصيل في نقش</a></p>` : '',\n    '<p style=\"color:#667085;font-size:12px\">رسالة آلية من نظام نقش للمشتريات. التفاصيل تظهر بعد تسجيل الدخول.</p>',\n    '</body></html>',\n  ].join('');\n  const text = [greeting, ...paragraphs, safeLink ? `التفاصيل: ${safeLink}` : '']\n    .filter(Boolean)\n    .join('\\n');\n  return {\n    json: {\n      delivery_id: claim.delivery_id,\n      to: claim.recipient.email,\n      subject: clip(`نقش | ${subject}`, 180),\n      html,\n      text,\n      idempotency_key: `naqsh-${claim.event.event_id}-${claim.delivery_id}`,\n    },\n    pairedItem: item.pairedItem,\n  };\n});\n"
       }
     },
     {
-      "id": "b7d0b0a1-0008-4000-8000-000000000008",
+      "id": "b7d0b0a1-0101-4000-8000-000000000001",
       "name": "Send via Resend",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -225,7 +224,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0009-4000-8000-000000000009",
+      "id": "b7d0b0a1-0102-4000-8000-000000000001",
       "name": "Record sent",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -256,7 +255,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0010-4000-8000-000000000010",
+      "id": "b7d0b0a1-0103-4000-8000-000000000001",
       "name": "Record failed",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -287,7 +286,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0011-4000-8000-000000000011",
+      "id": "b7d0b0a1-0104-4000-8000-000000000001",
       "name": "Fail execution",
       "type": "n8n-nodes-base.stopAndError",
       "typeVersion": 1,
@@ -296,7 +295,60 @@
         200
       ],
       "parameters": {
-        "errorMessage": "Resend delivery failed; the backend will retry the event"
+        "errorMessage": "Resend delivery failed; it will be retried"
+      }
+    },
+    {
+      "id": "b7d0b0a1-0112-4000-8000-000000000001",
+      "name": "Period report?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        420
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Period report?-c",
+              "leftValue": "={{ $json.kind }}",
+              "rightValue": "report",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b7d0b0a1-0113-4000-8000-000000000001",
+      "name": "Run WF-02",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1100,
+        420
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "@workflow:Naqsh WF-02 Periodic Reports"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
       }
     }
   ],
@@ -339,6 +391,24 @@
         [
           {
             "node": "Claim delivery",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Period report?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Period report?": {
+      "main": [
+        [
+          {
+            "node": "Run WF-02",
             "type": "main",
             "index": 0
           }
@@ -415,6 +485,7 @@
     "saveDataSuccessExecution": "none",
     "saveDataErrorExecution": "all",
     "saveManualExecutions": false,
-    "callerPolicy": "workflowsFromSameOwner"
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "@workflow:Naqsh WF-04 Error Handler"
   }
 }

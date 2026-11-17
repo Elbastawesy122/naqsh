@@ -36,11 +36,23 @@ export const OUTBOX_RETRY_STEADY_SECONDS = 3 * 3600;
 export const OUTBOX_MAX_AGE_SECONDS = 24 * 3600;
 
 // POST /integrations/v1/deliveries/claim (scope: deliveries)
-export const ClaimDeliveryRequest = z.strictObject({
+/** Event delivery (WF-01, WF-02): one outbox event to one of its recipients. */
+export const ClaimEventDeliveryRequest = z.strictObject({
   event_id: Uuid,
   recipient: Uuid,
   channel: z.literal('email'),
 });
+/**
+ * Alert delivery (WF-03, N2): one due alert from GET /exceptions to one of its recipients. The
+ * backend re-derives the due alerts and refuses a key or recipient it did not list (§12.7 "period
+ * or exception key with the same claim").
+ */
+export const ClaimAlertDeliveryRequest = z.strictObject({
+  alert_key: z.string().regex(/^alert:[a-z_]+(:[A-Za-z0-9_-]+)?:\d+$/),
+  recipient: Uuid,
+  channel: z.literal('email'),
+});
+export const ClaimDeliveryRequest = z.union([ClaimEventDeliveryRequest, ClaimAlertDeliveryRequest]);
 /**
  * N1 (ADR-N1-01): a successful claim returns the authoritative recipient and event content from
  * the outbox, and WF-01 renders and addresses the message from this response only, never from the
@@ -59,7 +71,12 @@ export const ClaimDeliveryResponse = z.discriminatedUnion('status', [
     status: z.literal('claimed'),
     delivery_id: Uuid,
     recipient: z.strictObject({ name: z.string(), email: z.string() }),
-    event: ClaimedEvent,
+    /** Present for an event claim. */
+    event: ClaimedEvent.optional(),
+    /** Present for an alert claim (N2). */
+    alert: z
+      .strictObject({ alert_key: z.string(), type: z.string(), summary: z.string() })
+      .optional(),
   }),
   z.strictObject({ status: z.literal('already_sent') }),
 ]);
@@ -113,11 +130,18 @@ export const ExceptionItem = z.strictObject({
     'BACKUP_FAILED',
     'REVIEW_FLAG_OPEN',
     'AUDIT_HASH_PIN',
+    'WORKFLOW_FAILED',
   ]),
   audience: z.enum(['ADMIN', 'FINANCE_MANAGER', 'AUDIT_PIN']),
   summary: z.string().max(500),
   first_seen_at: IsoDateTime,
   data: z.record(z.string(), z.unknown()).optional(),
+  /**
+   * N2: the alert that is due now, `alert:<exception_key>:<n>` where n counts CFG-15 re-alert
+   * intervals since first_seen_at, and the recipients still to be told (decided by the backend).
+   */
+  alert_key: z.string(),
+  recipients: z.array(z.strictObject({ user_id: Uuid, name: z.string(), email: z.string() })),
 });
 export const ExceptionsResponse = z.strictObject({ items: z.array(ExceptionItem) });
 

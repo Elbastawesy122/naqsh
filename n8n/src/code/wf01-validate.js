@@ -1,6 +1,8 @@
 // WF-01 "Validate event" (n8n Code node, Run Once for All Items). Plain JS, no require().
-// Input: the webhook item. Output: one item per recipient for email events, or a single
-// `needs_email: false` item for events WF-01 acknowledges without email. Anything else throws, so
+// Input: the webhook item. Output items carry `kind`:
+//   'email'  one item per recipient (WF-01 claims, renders and sends);
+//   'report' one item per recipient of report.period_closed (handed to WF-02, N2);
+//   'ack'    a single item for events consumed elsewhere (acknowledged without email). Anything else throws, so
 // the execution fails, the webhook answers 500 and the backend retries / marks DEAD (§12.7).
 // Addresses and content are NOT taken from here: the claim response is authoritative (ADR-N1-01).
 const EMAIL_EVENTS = new Set([
@@ -21,9 +23,12 @@ const EMAIL_EVENTS = new Set([
   'supplier.suspended',
   'review_flag.created',
   'integration.event_dead',
+  // D1 daily pin of the audit chain (§11.3): recipients chosen by the backend (Auditor, SM).
+  'audit.daily_pin',
 ]);
-// Consumed elsewhere: AI (AI1+), WF-03 via /exceptions (N2), WF-02 schedule (N2).
-const ACK_ONLY_EVENTS = new Set(['attachment.accepted', 'audit.daily_pin', 'report.period_closed']);
+const REPORT_EVENTS = new Set(['report.period_closed']);
+// Consumed elsewhere: AI capabilities (AI1+).
+const ACK_ONLY_EVENTS = new Set(['attachment.accepted']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const item = $('Webhook').first();
@@ -34,9 +39,12 @@ if (body.event_version !== 1) {
   throw new Error(`Unsupported event_version ${String(body.event_version)} for ${body.event_type}`);
 }
 if (ACK_ONLY_EVENTS.has(body.event_type)) {
-  return [{ json: { needs_email: false, event_id: body.event_id, event_type: body.event_type } }];
+  return [{ json: { kind: 'ack', event_id: body.event_id, event_type: body.event_type } }];
 }
-if (!EMAIL_EVENTS.has(body.event_type)) throw new Error(`Unknown event_type ${body.event_type}`);
+const kind = REPORT_EVENTS.has(body.event_type) ? 'report' : 'email';
+if (kind === 'email' && !EMAIL_EVENTS.has(body.event_type)) {
+  throw new Error(`Unknown event_type ${body.event_type}`);
+}
 if (!Array.isArray(body.recipients) || body.recipients.length === 0) {
   throw new Error('Invalid envelope: recipients');
 }
@@ -47,6 +55,6 @@ for (const recipient of body.recipients) {
   if (!UUID.test(String(id))) throw new Error('Invalid envelope: recipient user_id');
   if (seen.has(id)) continue;
   seen.add(id);
-  out.push({ json: { needs_email: true, event_id: body.event_id, recipient: id } });
+  out.push({ json: { kind, event_id: body.event_id, recipient: id } });
 }
 return out;
