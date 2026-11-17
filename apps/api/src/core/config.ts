@@ -115,6 +115,10 @@ export const ConfigSchema = z.object({
     .refine((origin) => new URL(origin).origin === origin, 'must be a bare origin')
     .optional(),
 
+  // --- D2 historical data (§20.2) ---
+  /** WhatsApp evidence on legacy requests: off until the legal review EX-12 is cleared. */
+  LEGACY_EVIDENCE_ENABLED: booleanFlag,
+
   // --- OD-7: daily backup inside the API service (no separate Railway cron service) ---
   /** Spawns `backup.js run-if-due` every 15 min (needs pg_dump 18 and BACKUP_STORAGE_*). */
   BACKUP_IN_PROCESS: booleanFlag,

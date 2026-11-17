@@ -12,6 +12,7 @@ import {
   createIntegrationRoutes,
   createNotificationRoutes,
 } from './notifications/index.js';
+import { createLegacyRoutes } from './legacy/index.js';
 import { createProjectRoutes } from './projects/index.js';
 import { createReportRoutes } from './reports/index.js';
 import { createRequestRoutes } from './requests/index.js';
@@ -36,6 +37,7 @@ export const buildModuleRoutes = (
   ...createAuditRoutes(core),
   ...createReportRoutes(core),
   ...createNotificationRoutes(core),
+  ...createLegacyRoutes(core),
 ];
 
 /** The n8n integration API (N1), mounted by app.ts at /integrations/v1. */
