@@ -209,6 +209,29 @@ Live tests against the production webhook (2026-11-17):
 | WF-04 on that failure                               | Recorded in Naqsh (`POST /failures` for the same execution → `duplicate`) |
 | WF-03 schedule (every 15 min)                       | No error executions                                                       |
 
+### 2026-11-17 incident: "فشل تنفيذ Naqsh WF-01 Notification Dispatcher"
+
+| Root cause                                                                                                                                                                                                   | Evidence                                                                                                                                                                            | Fix                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| WF-01 rejected events whose recipient list was empty. The demo had no Auditor, Senior Management or Finance Manager, so `audit.daily_pin` and `supplier.pending_approval` were emitted with `recipients: []` | n8n executions 470–518 failed at _Validate event_ ("Invalid envelope: recipients"); their webhook bodies had 0 recipients. Each try returned 500 and WF-04 recorded it              | #28: an empty list on a known type is acknowledged (`no_recipients`); workflows redeployed 22:06                    |
+| The API stalled at its 300 MB memory cap: Argon2id sign-ins (19 MiB each) were kept by glibc per-thread arenas, and the V8 heap was allowed 200 MB                                                           | Railway metrics: 307 MB with the CPU pinned at 0.1 vCPU (21:36–21:54 and 22:16–22:20); 502 on every route; WF-03 "connection aborted"; memory rose in steps of 20–30 MB per sign-in | #28 heap 128 MB; #29 `MALLOC_ARENA_MAX=2`, fixed mmap/trim threshold 128 KiB. After: 118–122 MB through 20 sign-ins |
+
+Production verification after the fixes (2026-11-17, safe demo accounts and data):
+
+| Check                                                | Result                                                                                                                                           |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Workflows vs repository source                       | WF-01..04 **Active**; nodes and Code bodies identical to `main` before and after the deploy (no drift)                                           |
+| Stuck recipient-less `audit.daily_pin` (4th attempt) | **DISPATCHED** on its next scheduled retry, with no code change on the backend                                                                   |
+| New `supplier.pending_approval` → Finance Manager    | DISPATCHED on attempt 1; Resend send recorded (claim replay → `already_sent`); in-app notice present                                             |
+| n8n unavailable (WF-01 deactivated briefly)          | Event RETRYING `HTTP 404 from WF-01`, not lost; after reactivation → DISPATCHED on attempt 2                                                     |
+| Webhook auth                                         | no token 403, wrong token 403, valid token 200                                                                                                   |
+| Integration API auth                                 | no key 401, wrong key 401, n8n key on `/api/suppliers` 403, recipient not on the event 404                                                       |
+| WF-03 (22:30 run)                                    | 1 × `GET /exceptions`, 34 claims, 34 results; outbox backlog alert raised to the Admins (EX-08 gate applied)                                     |
+| Sign-in rate limit after the memory fix              | Unchanged: 429 after the per-email limit                                                                                                         |
+| Outbox at 22:50 UTC                                  | 4 DISPATCHED (including 3 that had failed before the fix); 1 `audit.daily_pin` from 17:17 RETRYING on its 3 h step, still within its 24 h window |
+| WF-04 failure records                                | 16 pre-fix records acknowledged by a demo Admin after the fix (audited; still listed under acknowledged); 0 new failures since 22:06             |
+| API memory over 20 min after #29                     | 118–135 MB (cap 300 MB)                                                                                                                          |
+
 **EX-08 gate (mail allowlist).** Until the company domain is verified, Resend delivers only to the
 inbox that owns the Resend account. The Config node's `mail_allowlist` (deploy default: that inbox and
 Resend's sink `delivered@resend.dev`) decides who may be emailed. Any other recipient's delivery is
