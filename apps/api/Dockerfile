@@ -28,6 +28,12 @@ RUN apt-get update \
  && apt-get purge -y curl gnupg && apt-get autoremove -y \
  && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production PG_DUMP=/usr/lib/postgresql/18/bin/pg_dump
+# glibc malloc tuning for the 300 MB cap (docs/deployment.md §2). Every sign-in hashes with Argon2id
+# (19 MiB, crypto.argon2 on the libuv pool). With glibc's dynamic mmap threshold that buffer is mmapped
+# once and then served from per-thread arenas that keep the memory after free, so RSS climbed by
+# ~20-30 MB per sign-in until the container stalled at the cap (2026-11-17). A fixed threshold keeps
+# every allocation >= 128 KiB on mmap (returned to the OS on free), and two arenas stop the hoarding.
+ENV MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072
 WORKDIR /repo
 COPY --from=build --chown=node:node /repo /repo
 USER node

@@ -33,6 +33,14 @@ answered nothing for about 12 minutes (n8n: "connection aborted"), and was then 
 the smaller heap V8 collects garbage before the cap is reached, and a real exhaustion exits at once.
 Railway's `ON_FAILURE` policy then restarts the service in about a minute.
 
+The heap was not the whole story: with the 128 MB heap the service again reached 307 MB within
+eight minutes of test sign-ins. Each sign-in and signup hashes the password with Argon2id (19 MiB,
+`crypto.argon2` on the libuv pool). glibc's dynamic mmap threshold moves that buffer into
+per-thread malloc arenas that keep it after free, so RSS grew by about 20–30 MB per sign-in. The
+image now sets `MALLOC_ARENA_MAX=2`, `MALLOC_MMAP_THRESHOLD_=131072` and
+`MALLOC_TRIM_THRESHOLD_=131072`. Allocations of 128 KiB or more stay on mmap and go back to the OS
+when freed. Verify after any change with a burst of sign-ins while watching the Railway memory graph.
+
 ## 3. OD-7: daily backup without a cron service
 
 The backup cron service of §18.1 would be another billable service. Instead, with
