@@ -3,6 +3,8 @@ import type { Metadata, Viewport } from 'next';
 import { IBM_Plex_Sans_Arabic } from 'next/font/google';
 import type { ReactNode } from 'react';
 
+import { DemoBanner } from '@/components/shell/demo-banner';
+
 import { Providers } from './providers';
 
 import './globals.css';
@@ -35,6 +37,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ar" dir="rtl" className={arabicFont.variable}>
       <body>
+        <DemoBanner />
         <Providers>{children}</Providers>
       </body>
     </html>

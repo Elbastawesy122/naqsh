@@ -30,3 +30,12 @@ allowBuilds:
   '@prisma/engines': true # F1: downloads the pinned Prisma schema engine used by prisma migrate
   prisma: true # F1: Prisma CLI preinstall check
   esbuild: false # F2: API bundle (build); prebuilt binary via optional deps, install check not needed
+
+# Audit exceptions (owner-approved 2026-11-17). Each names the advisory, why it can't reach
+# production, and when to review. `pnpm audit --audit-level=high` stays enforced for all others.
+auditConfig:
+  ignoreGhsas:
+    # picomatch ReDoS (high, published 2026-11-17): only via Jest's dev tooling
+    # (jest-haste-map > anymatch > picomatch); never bundled into the API or web. No patched version
+    # exists yet. Review weekly; remove once a fixed picomatch is published.
+    - GHSA-fc5q-39xc-vjpf
