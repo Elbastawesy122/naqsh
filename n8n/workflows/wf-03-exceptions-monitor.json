@@ -2,7 +2,7 @@
   "name": "Naqsh WF-03 Exceptions Monitor",
   "nodes": [
     {
-      "id": "b7d0b0a1-0305-4000-8000-000000000003",
+      "id": "b7d0b0a1-0306-4000-8000-000000000003",
       "name": "Every 15 minutes",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -22,7 +22,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0306-4000-8000-000000000003",
+      "id": "b7d0b0a1-0307-4000-8000-000000000003",
       "name": "Config",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -46,6 +46,12 @@
               "name": "mail_from",
               "type": "string",
               "value": "@config:MAIL_FROM"
+            },
+            {
+              "id": "c3",
+              "name": "mail_allowlist",
+              "type": "string",
+              "value": "@config:MAIL_ALLOWLIST"
             }
           ]
         },
@@ -53,7 +59,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0307-4000-8000-000000000003",
+      "id": "b7d0b0a1-0308-4000-8000-000000000003",
       "name": "Fetch exceptions",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -81,7 +87,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0308-4000-8000-000000000003",
+      "id": "b7d0b0a1-0309-4000-8000-000000000003",
       "name": "Fan out alerts",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -95,7 +101,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0309-4000-8000-000000000003",
+      "id": "b7d0b0a1-0310-4000-8000-000000000003",
       "name": "Claim alert",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -126,7 +132,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0310-4000-8000-000000000003",
+      "id": "b7d0b0a1-0311-4000-8000-000000000003",
       "name": "Claimed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -159,7 +165,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0311-4000-8000-000000000003",
+      "id": "b7d0b0a1-0312-4000-8000-000000000003",
       "name": "Render alert",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -174,6 +180,70 @@
     },
     {
       "id": "b7d0b0a1-0301-4000-8000-000000000003",
+      "name": "Recipient allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        500
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Recipient allowed?-c",
+              "leftValue": "={{ String($('Config').first().json.mail_allowlist).trim() === '*' || String($('Config').first().json.mail_allowlist).toLowerCase().split(',').map((s) => s.trim()).includes(String($json.to).toLowerCase()) ? 'yes' : 'no' }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b7d0b0a1-0302-4000-8000-000000000003",
+      "name": "Record skipped",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        600
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.naqsh_api_base }}/integrations/v1/deliveries/{{ $('Render alert').item.json.delivery_id }}/result",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: 'failed', error: 'EX-08 pending: email to this recipient is not enabled yet' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "@credential:Naqsh Integration API",
+          "name": "Naqsh Integration API"
+        }
+      }
+    },
+    {
+      "id": "b7d0b0a1-0303-4000-8000-000000000003",
       "name": "Send via Resend",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -214,7 +284,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0302-4000-8000-000000000003",
+      "id": "b7d0b0a1-0304-4000-8000-000000000003",
       "name": "Record sent",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -245,7 +315,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0303-4000-8000-000000000003",
+      "id": "b7d0b0a1-0305-4000-8000-000000000003",
       "name": "Record failed",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -273,19 +343,6 @@
           "id": "@credential:Naqsh Integration API",
           "name": "Naqsh Integration API"
         }
-      }
-    },
-    {
-      "id": "b7d0b0a1-0304-4000-8000-000000000003",
-      "name": "Fail execution",
-      "type": "n8n-nodes-base.stopAndError",
-      "typeVersion": 1,
-      "position": [
-        1980,
-        400
-      ],
-      "parameters": {
-        "errorMessage": "Resend delivery failed; it will be retried"
       }
     }
   ],
@@ -361,7 +418,25 @@
       "main": [
         [
           {
+            "node": "Recipient allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recipient allowed?": {
+      "main": [
+        [
+          {
             "node": "Send via Resend",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record skipped",
             "type": "main",
             "index": 0
           }
@@ -380,17 +455,6 @@
         [
           {
             "node": "Record failed",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Record failed": {
-      "main": [
-        [
-          {
-            "node": "Fail execution",
             "type": "main",
             "index": 0
           }

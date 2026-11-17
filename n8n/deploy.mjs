@@ -8,7 +8,8 @@
 // Reads D:/naqsh/.env (or the process env):
 //   N8N_BASE_URL (default the owner's instance), N8N_API_KEY,
 //   NAQSH_API_ORIGIN, NAQSH_N8N_WEBHOOK_TOKEN, NAQSH_N8N_INTEGRATION_KEY, RESEND_API_KEY,
-//   NAQSH_MAIL_FROM (default "Naqsh <onboarding@resend.dev>" until EX-08).
+//   NAQSH_MAIL_FROM (default "Naqsh <onboarding@resend.dev>" until EX-08),
+//   NAQSH_MAIL_ALLOWLIST (default: FIRST_ADMIN_DELIVER_TO + delivered@resend.dev; "*" after EX-08).
 //
 // Safety: only workflows whose name starts with "Naqsh WF-" are created or updated; credentials are
 // created only when missing (an existing one is reused, never overwritten, unless --rotate-credentials).
@@ -99,6 +100,10 @@ for (const [name, header, value] of credentialSpecs) {
 const config = {
   NAQSH_API_BASE: need('NAQSH_API_ORIGIN').replace(/\/$/, ''),
   MAIL_FROM: env.NAQSH_MAIL_FROM ?? 'Naqsh <onboarding@resend.dev>',
+  // EX-08 pending: only the Resend owner inbox and Resend's sink address; '*' after EX-08.
+  MAIL_ALLOWLIST:
+    env.NAQSH_MAIL_ALLOWLIST ??
+    [env.FIRST_ADMIN_DELIVER_TO, 'delivered@resend.dev'].filter(Boolean).join(','),
 };
 const workflowIds = Object.fromEntries((await naqshWorkflows()).map((w) => [w.name, w.id]));
 const resolve = (value) => {
