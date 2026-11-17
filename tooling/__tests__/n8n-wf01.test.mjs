@@ -115,6 +115,12 @@ const SAMPLE_DATA = {
     event_id: EVENT_ID,
     last_error: 'HTTP 503',
   },
+  'audit.daily_pin': {
+    pin_date: '2026-11-17',
+    last_seq: '42',
+    last_hash: 'a'.repeat(64),
+    chain_valid: true,
+  },
 };
 
 const render = (event_type, data, extra = {}) =>
@@ -145,16 +151,19 @@ const render = (event_type, data, extra = {}) =>
 describe('WF-01 validate', () => {
   it.each(Object.keys(SAMPLE_DATA))('fans %s out to one item per recipient', (type) => {
     expect(validate(envelope(type))).toEqual([
-      { json: { needs_email: true, event_id: EVENT_ID, recipient: USER } },
+      { json: { kind: 'email', event_id: EVENT_ID, recipient: USER } },
     ]);
   });
 
-  it.each(['attachment.accepted', 'audit.daily_pin', 'report.period_closed'])(
-    'acknowledges %s without email',
-    (type) => {
-      expect(validate(envelope(type, { recipients: [] }))[0].json.needs_email).toBe(false);
-    },
-  );
+  it('acknowledges attachment.accepted without email', () => {
+    expect(validate(envelope('attachment.accepted', { recipients: [] }))[0].json.kind).toBe('ack');
+  });
+
+  it('routes report.period_closed to WF-02, one item per recipient', () => {
+    expect(validate(envelope('report.period_closed'))).toEqual([
+      { json: { kind: 'report', event_id: EVENT_ID, recipient: USER } },
+    ]);
+  });
 
   it('fails on unknown types, unsupported versions and malformed envelopes', () => {
     expect(() => validate(envelope('request.exploded'))).toThrow(/Unknown event_type/);
@@ -201,5 +210,121 @@ describe('WF-01 render', () => {
       priority: 'urgent',
     });
     expect(out.json.html).toContain('عاجل');
+  });
+});
+
+describe('WF-02 render report', () => {
+  const report = {
+    period: 'weekly-2026-W45',
+    generated_at: '2026-11-15T05:10:00Z',
+    by_status: [{ status: 'APPROVED', count: 3, total_amount: '4500.00' }],
+    by_project: [{ project_code: 'P-1', count: 3, total_amount: '4500.00' }],
+    average_approval_hours: 12.5,
+    overdue_steps: 1,
+    budget_exceeded_count: 0,
+    quote_exception_count: 2,
+  };
+  const claim = {
+    status: 'claimed',
+    delivery_id: '22222222-2222-4222-8222-222222222222',
+    recipient: { name: 'سارة', email: 'delivered@resend.dev' },
+    event: {
+      event_id: EVENT_ID,
+      event_type: 'report.period_closed',
+      event_version: 1,
+      priority: 'normal',
+      links: { primary: 'https://naqsh.example/reports' },
+      data: { period: 'weekly-2026-W45' },
+    },
+  };
+  it('renders aggregates in Arabic RTL from the fetched figures', () => {
+    // Code-node body in "Run Once for Each Item" mode: $json is the item, $ reads other nodes.
+    const fn = new Function(
+      '$json',
+      '$',
+      `return (() => {${source('wf02-render-report.js')}\n})();`,
+    );
+    const out = fn(report, () => ({ item: { json: claim } }));
+    expect(out.json.to).toBe('delivered@resend.dev');
+    expect(out.json.subject).toContain('التقرير الأسبوعي');
+    expect(out.json.html).toContain('dir="rtl"');
+    expect(out.json.html).toContain('معتمد');
+    expect(out.json.html).toContain('4500.00');
+    expect(out.json.html).not.toContain('undefined');
+  });
+});
+
+describe('WF-03 alerts', () => {
+  it('fans out one item per (alert, recipient)', () => {
+    const out = runCode('wf03-fanout.js', {
+      $input: {
+        first: () => ({
+          json: {
+            items: [
+              {
+                alert_key: 'alert:outbox_dead:0',
+                recipients: [{ user_id: 'a' }, { user_id: 'b' }],
+              },
+              { alert_key: 'alert:review_flags_open:1', recipients: [{ user_id: 'c' }] },
+            ],
+          },
+        }),
+      },
+    });
+    expect(out.map((o) => o.json)).toEqual([
+      { alert_key: 'alert:outbox_dead:0', recipient: 'a' },
+      { alert_key: 'alert:outbox_dead:0', recipient: 'b' },
+      { alert_key: 'alert:review_flags_open:1', recipient: 'c' },
+    ]);
+  });
+
+  it('renders an alert, escaping the summary', () => {
+    const [out] = runCode('wf03-render-alert.js', {
+      $input: {
+        all: () => [
+          {
+            json: {
+              status: 'claimed',
+              delivery_id: 'd1',
+              recipient: { name: 'مدير', email: 'delivered@resend.dev' },
+              alert: {
+                alert_key: 'alert:outbox_dead:0',
+                type: 'OUTBOX_DEAD',
+                summary: '<b>3</b> إشعارات',
+              },
+            },
+            pairedItem: { item: 0 },
+          },
+        ],
+      },
+    });
+    expect(out.json.subject).toContain('إشعارات تعذّر توصيلها');
+    expect(out.json.html).toContain('&lt;b&gt;3');
+    expect(out.json.idempotency_key).toContain('alert:outbox_dead:0');
+  });
+});
+
+describe('WF-04 failure record', () => {
+  it('builds the /failures body from the error trigger without input data', () => {
+    const [out] = runCode('wf04-failure.js', {
+      $: () => ({
+        first: () => ({
+          json: {
+            execution: {
+              id: '991',
+              lastNodeExecuted: 'Send via Resend',
+              error: { message: 'boom' },
+            },
+            workflow: { name: 'Naqsh WF-01 Notification Dispatcher' },
+          },
+        }),
+      }),
+    });
+    expect(out.json).toMatchObject({
+      workflow_name: 'Naqsh WF-01 Notification Dispatcher',
+      execution_id: '991',
+      failed_node: 'Send via Resend',
+      error_message: 'boom',
+    });
   });
 });

@@ -24,3 +24,22 @@ export {
   type SenderRunResult,
   type WebhookTarget,
 } from './sender.service.js';
+export {
+  claimAlert,
+  dueAlerts,
+  openExceptions,
+  periodReport,
+  recordWorkflowFailure,
+} from './monitoring.service.js';
+export {
+  followUpJob,
+  generateDelegationNotices,
+  generateStepFollowUps,
+} from './schedulers/follow-up.js';
+export {
+  generatePeriodCloses,
+  latestMonthlyPeriod,
+  latestWeeklyPeriod,
+  periodFromLabel,
+  reportPeriodJob,
+} from './schedulers/report-periods.js';

@@ -8,7 +8,12 @@ import { createScheduler } from './core/scheduler/scheduler.js';
 import { createAuthModule } from './modules/auth/index.js';
 import { auditPinJob } from './modules/audit/index.js';
 import { buildIntegrationApi, buildModuleRoutes } from './modules/index.js';
-import { outboxSenderJob, webhookTargetFrom } from './modules/notifications/index.js';
+import {
+  followUpJob,
+  outboxSenderJob,
+  reportPeriodJob,
+  webhookTargetFrom,
+} from './modules/notifications/index.js';
 import { retentionJob } from './modules/ops/index.js';
 import { reviewFlagJob } from './modules/requests/index.js';
 
@@ -27,6 +32,9 @@ const main = async () => {
   // N1 outbox sender (§12.7). Idle until N8N_WEBHOOK_URL/SECRET/TOKEN are set (validated here).
   if (!webhookTargetFrom(config)) logger.warn('outbox sender idle: N8N_WEBHOOK_URL not set');
   scheduler.register(outboxSenderJob({ db, logger, config }));
+  // N2 generators (§12.2-12.4): reminders, escalation, delegation notices, report periods.
+  scheduler.register(followUpJob({ db, logger, config }));
+  scheduler.register(reportPeriodJob({ db, logger, config }));
   if (config.SCHEDULER_ENABLED) scheduler.start();
 
   const core = { db, config, logger, now: () => new Date() };

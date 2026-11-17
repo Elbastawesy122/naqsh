@@ -1,0 +1,134 @@
+{
+  "name": "Naqsh WF-04 Error Handler",
+  "nodes": [
+    {
+      "id": "b7d0b0a1-0401-4000-8000-000000000004",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b7d0b0a1-0402-4000-8000-000000000004",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "naqsh_api_base",
+              "type": "string",
+              "value": "@config:NAQSH_API_BASE"
+            },
+            {
+              "id": "c2",
+              "name": "mail_from",
+              "type": "string",
+              "value": "@config:MAIL_FROM"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b7d0b0a1-0403-4000-8000-000000000004",
+      "name": "Build failure record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// WF-04 \"Build failure record\" (n8n Code node, Run Once for All Items). Plain JS, no require().\n// Input: the Error Trigger item ({ execution: { id, error, lastNodeExecuted }, workflow: { name } }).\n// Output: the body of POST /integrations/v1/failures. Only the message is sent: no input data, no\n// credentials (the error text from n8n never includes credential values).\nconst input = $('On workflow error').first().json || {};\nconst execution = input.execution || {};\nconst workflow = input.workflow || {};\nconst error = execution.error || input.trigger?.error || {};\nconst clip = (s, n) => String(s || '').slice(0, n);\nreturn [\n  {\n    json: {\n      workflow_name: clip(workflow.name || 'unknown workflow', 100),\n      execution_id: clip(execution.id || `no-execution-${Date.now()}`, 100),\n      failed_node: execution.lastNodeExecuted ? clip(execution.lastNodeExecuted, 200) : null,\n      error_message: clip(error.message || 'n8n workflow failed', 2000) || 'n8n workflow failed',\n      occurred_at: new Date().toISOString(),\n    },\n  },\n];\n"
+      }
+    },
+    {
+      "id": "b7d0b0a1-0404-4000-8000-000000000004",
+      "name": "Record failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.naqsh_api_base }}/integrations/v1/failures",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "@credential:Naqsh Integration API",
+          "name": "Naqsh Integration API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Build failure record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build failure record": {
+      "main": [
+        [
+          {
+            "node": "Record failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false,
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}
