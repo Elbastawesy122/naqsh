@@ -176,3 +176,37 @@ nothing new.
   claims.
 - The daily audit pin is emailed by WF-01, because D1 emits it as an event with backend-chosen
   recipients, rather than through WF-03 polling.
+
+## 9. Live state (production n8n, 2026-11-17)
+
+| Workflow                            | n8n id             | State  |
+| ----------------------------------- | ------------------ | ------ |
+| Naqsh WF-01 Notification Dispatcher | `bZAlMHh7jAGKqPul` | Active |
+| Naqsh WF-02 Periodic Reports        | `Eo2jsu4eao4zBBzR` | Active |
+| Naqsh WF-03 Exceptions Monitor      | `nH2W0ted4t4ff0OG` | Active |
+| Naqsh WF-04 Error Handler           | `Tpr78tkWyvYzSXvn` | Active |
+
+Credentials (Header Auth, names only): `Naqsh WF-01 Webhook Token` (`iVYVJb1XxXbTrW8a`),
+`Naqsh Integration API` (`jGLUwjCeFPL5zRjc`), `Resend API` (`7lAu10Y9jtoYHifQ`). Deployed with
+`node n8n/deploy.mjs --activate` from the repository source. The owner's 12 other workflows and 8
+credentials were not touched. An archived duplicate "Naqsh WF-01" (`Ddb7wIj5OcPKQQIH`, not created by
+the deploy tool) was left as is.
+
+Live tests against the production webhook (2026-11-17):
+
+| Test                                                | Result                                                                    |
+| --------------------------------------------------- | ------------------------------------------------------------------------- |
+| No token / wrong token                              | 403 / 403                                                                 |
+| Ack-only event (`attachment.accepted`), valid token | 200, no email                                                             |
+| Forged `request.approved`, valid token, unknown id  | Claim refused (404) → execution failed → 500 (the backend would retry)    |
+| WF-04 on that failure                               | Recorded in Naqsh (`POST /failures` for the same execution → `duplicate`) |
+| WF-03 schedule (every 15 min)                       | No error executions                                                       |
+
+**EX-08 gate (mail allowlist).** Until the company domain is verified, Resend delivers only to the
+inbox that owns the Resend account. The Config node's `mail_allowlist` (deploy default: that inbox and
+Resend's sink `delivered@resend.dev`) decides who may be emailed. Any other recipient's delivery is
+recorded `failed: EX-08 pending` and the run completes. This avoids retry storms and false "sent"
+records. In-app notifications are unaffected (§12.1). After EX-08: verify the domain in Resend, set
+`MAIL_FROM` on the API and `NAQSH_MAIL_FROM` / `NAQSH_MAIL_ALLOWLIST=*`, and redeploy the workflows.
+WF-03 doesn't fail its run on a failed send (the alert is re-claimed next cycle). This prevents
+WF-04 from feeding WF-03 a new failure every 15 minutes.

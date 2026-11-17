@@ -2,7 +2,7 @@
   "name": "Naqsh WF-02 Periodic Reports",
   "nodes": [
     {
-      "id": "b7d0b0a1-0205-4000-8000-000000000002",
+      "id": "b7d0b0a1-0207-4000-8000-000000000002",
       "name": "From WF-01",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.2,
@@ -15,7 +15,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0206-4000-8000-000000000002",
+      "id": "b7d0b0a1-0208-4000-8000-000000000002",
       "name": "Config",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -39,6 +39,12 @@
               "name": "mail_from",
               "type": "string",
               "value": "@config:MAIL_FROM"
+            },
+            {
+              "id": "c3",
+              "name": "mail_allowlist",
+              "type": "string",
+              "value": "@config:MAIL_ALLOWLIST"
             }
           ]
         },
@@ -46,7 +52,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0207-4000-8000-000000000002",
+      "id": "b7d0b0a1-0209-4000-8000-000000000002",
       "name": "Claim delivery",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -77,7 +83,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0208-4000-8000-000000000002",
+      "id": "b7d0b0a1-0210-4000-8000-000000000002",
       "name": "Claimed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -110,7 +116,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0209-4000-8000-000000000002",
+      "id": "b7d0b0a1-0211-4000-8000-000000000002",
       "name": "Fetch report",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -138,7 +144,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0210-4000-8000-000000000002",
+      "id": "b7d0b0a1-0212-4000-8000-000000000002",
       "name": "Render report",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -153,6 +159,70 @@
     },
     {
       "id": "b7d0b0a1-0201-4000-8000-000000000002",
+      "name": "Recipient allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        500
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Recipient allowed?-c",
+              "leftValue": "={{ String($('Config').first().json.mail_allowlist).trim() === '*' || String($('Config').first().json.mail_allowlist).toLowerCase().split(',').map((s) => s.trim()).includes(String($json.to).toLowerCase()) ? 'yes' : 'no' }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b7d0b0a1-0202-4000-8000-000000000002",
+      "name": "Record skipped",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        600
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.naqsh_api_base }}/integrations/v1/deliveries/{{ $('Render report').item.json.delivery_id }}/result",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: 'failed', error: 'EX-08 pending: email to this recipient is not enabled yet' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "@credential:Naqsh Integration API",
+          "name": "Naqsh Integration API"
+        }
+      }
+    },
+    {
+      "id": "b7d0b0a1-0203-4000-8000-000000000002",
       "name": "Send via Resend",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -193,7 +263,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0202-4000-8000-000000000002",
+      "id": "b7d0b0a1-0204-4000-8000-000000000002",
       "name": "Record sent",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -224,7 +294,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0203-4000-8000-000000000002",
+      "id": "b7d0b0a1-0205-4000-8000-000000000002",
       "name": "Record failed",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -255,7 +325,7 @@
       }
     },
     {
-      "id": "b7d0b0a1-0204-4000-8000-000000000002",
+      "id": "b7d0b0a1-0206-4000-8000-000000000002",
       "name": "Fail execution",
       "type": "n8n-nodes-base.stopAndError",
       "typeVersion": 1,
@@ -329,7 +399,25 @@
       "main": [
         [
           {
+            "node": "Recipient allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recipient allowed?": {
+      "main": [
+        [
+          {
             "node": "Send via Resend",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record skipped",
             "type": "main",
             "index": 0
           }

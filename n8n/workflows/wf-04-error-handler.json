@@ -37,6 +37,12 @@
               "name": "mail_from",
               "type": "string",
               "value": "@config:MAIL_FROM"
+            },
+            {
+              "id": "c3",
+              "name": "mail_allowlist",
+              "type": "string",
+              "value": "@config:MAIL_ALLOWLIST"
             }
           ]
         },

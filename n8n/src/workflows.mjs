@@ -48,6 +48,8 @@ const configNode = (id, position) => ({
       assignments: [
         { id: 'c1', name: 'naqsh_api_base', type: 'string', value: '@config:NAQSH_API_BASE' },
         { id: 'c2', name: 'mail_from', type: 'string', value: '@config:MAIL_FROM' },
+        // Until EX-08 Resend delivers only to approved addresses; "*" once the domain is verified.
+        { id: 'c3', name: 'mail_allowlist', type: 'string', value: '@config:MAIL_ALLOWLIST' },
       ],
     },
     options: {},
@@ -106,12 +108,24 @@ const codeNode = (id, name, position, file, mode = 'runOnceForAllItems') => ({
   parameters: { mode, jsCode: code(file) },
 });
 
+const ALLOWED =
+  "={{ String($('Config').first().json.mail_allowlist).trim() === '*' || String($('Config').first().json.mail_allowlist).toLowerCase().split(',').map((s) => s.trim()).includes(String($json.to).toLowerCase()) ? 'yes' : 'no' }}";
+
 /**
- * Send via Resend → Record sent | Record failed → Fail execution, after the node named `render`
- * whose output holds delivery_id/to/subject/html/text/idempotency_key.
+ * After the node named `render` (delivery_id/to/subject/html/text/idempotency_key):
+ *   Recipient allowed? ─ no  → Record skipped (EX-08 pending; the run completes, no retry storm)
+ *                      └ yes → Send via Resend → Record sent | Record failed [→ Fail execution]
+ * `failOnError`: WF-01/02 fail the run so the backend retries the event; WF-03 doesn't (its alert is
+ * re-claimed on the next cycle), which also keeps WF-04 from feeding WF-03 a new failure each time.
  */
-const sendChain = (id, x, y, render) => ({
+const sendChain = (id, x, y, render, { failOnError = true } = {}) => ({
   nodes: [
+    ifEquals(id, 'Recipient allowed?', [x - 220, y + 200], ALLOWED, 'yes'),
+    apiCall(id, 'Record skipped', [x, y + 300], {
+      method: 'POST',
+      path: `/deliveries/{{ $('${render}').item.json.delivery_id }}/result`,
+      body: "={{ JSON.stringify({ status: 'failed', error: 'EX-08 pending: email to this recipient is not enabled yet' }) }}",
+    }),
     {
       id: id(),
       name: 'Send via Resend',
@@ -149,24 +163,36 @@ const sendChain = (id, x, y, render) => ({
       path: `/deliveries/{{ $('${render}').item.json.delivery_id }}/result`,
       body: "={{ JSON.stringify({ status: 'failed', error: String(($json.error && $json.error.message) || 'Resend send failed').slice(0, 900) }) }}",
     }),
-    {
-      id: id(),
-      name: 'Fail execution',
-      type: 'n8n-nodes-base.stopAndError',
-      typeVersion: 1,
-      position: [x + 440, y + 100],
-      parameters: { errorMessage: 'Resend delivery failed; it will be retried' },
-    },
+    ...(failOnError
+      ? [
+          {
+            id: id(),
+            name: 'Fail execution',
+            type: 'n8n-nodes-base.stopAndError',
+            typeVersion: 1,
+            position: [x + 440, y + 100],
+            parameters: { errorMessage: 'Resend delivery failed; it will be retried' },
+          },
+        ]
+      : []),
   ],
   connections: {
-    [render]: { main: [[{ node: 'Send via Resend', type: 'main', index: 0 }]] },
+    [render]: { main: [[{ node: 'Recipient allowed?', type: 'main', index: 0 }]] },
+    'Recipient allowed?': {
+      main: [
+        [{ node: 'Send via Resend', type: 'main', index: 0 }],
+        [{ node: 'Record skipped', type: 'main', index: 0 }],
+      ],
+    },
     'Send via Resend': {
       main: [
         [{ node: 'Record sent', type: 'main', index: 0 }],
         [{ node: 'Record failed', type: 'main', index: 0 }],
       ],
     },
-    'Record failed': { main: [[{ node: 'Fail execution', type: 'main', index: 0 }]] },
+    ...(failOnError
+      ? { 'Record failed': { main: [[{ node: 'Fail execution', type: 'main', index: 0 }]] } }
+      : {}),
   },
 });
 
@@ -300,7 +326,7 @@ const wf02 = (() => {
 // WF-03 Exceptions Monitor (N2): every 15 minutes, the alerts the backend says are due.
 const wf03 = (() => {
   const id = ids('03');
-  const send = sendChain(id, 1540, 300, 'Render alert');
+  const send = sendChain(id, 1540, 300, 'Render alert', { failOnError: false });
   return {
     name: NAMES.wf03,
     nodes: [
