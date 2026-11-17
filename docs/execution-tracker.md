@@ -12,15 +12,15 @@ Read this first after an interruption. Updated at every milestone.
 
 | Item                     | Value                                                                                                                                        |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Last verified completed  | B2 merged (#12, `d2eae19`, CI green)                                                                                                         |
-| Current phase / task     | D1: implemented, local tests pass, PR to open                                                                                                |
-| Branch                   | `phase/d1-audit` (from `d2eae19`)                                                                                                            |
-| Uncommitted changes      | None expected after the D1 commit; check `git status`                                                                                        |
-| Latest successful checks | contracts 140, D1 unit 3; `test:db` D1 5/5, B2 8/8; typecheck + lint clean (CI ran all 9 DB suites green on B2)                              |
+| Last verified completed  | D1 merged (#13, `fb919ca`, CI green)                                                                                                         |
+| Current phase / task     | D3: implemented, local tests pass (real pg_dump/pg_restore drill), PR to open                                                                |
+| Branch                   | `phase/d3-backup` (from `fb919ca`)                                                                                                           |
+| Uncommitted changes      | None expected after the D3 commit; check `git status`                                                                                        |
+| Latest successful checks | api unit 502, policy 412; `test:db` D3 7/7 (with NAQSH_PG_BIN), D1 5/5                                                                       |
 | Outstanding failures     | None in CI. Locally, a DB suite occasionally fails at setup under memory pressure and passes on rerun.                                       |
 | Deployment               | Nothing deployed (Railway API, Vercel, n8n all "Not started", §2)                                                                            |
 | n8n workflows            | None built or activated (N1 not started; OD-4 for the n8n service)                                                                           |
-| Next exact action        | Open the D1 PR → CI → squash-merge → next: D3 (Backup/Restore/Retention), then E2, N1, D2 (C1 blocked by OD-1/A4)                            |
+| Next exact action        | Open the D3 PR → CI (new PGDG client step) → squash-merge → next: E2 (Reports), then N1, D2 (C1 blocked by OD-1/A4)                          |
 | Local machine notes      | Native PG via `pnpm dev:postgres start`; DB tests through a node wrapper that loads `.env` without printing it; run heavy jobs one at a time |
 
 ## 1. Phases
@@ -40,9 +40,9 @@ Read this first after an interruption. Updated at every milestone.
 | B2  | Attachments & File Security           | F3                | Done         | #12       | ✔    | ✔     | ✔       | —        | —    | `docs/attachments.md`. Production upload acceptance needs **T-05** |
 | C1  | Approval Workflow                     | F3, F5            | **Blocked**  |           |      |       |         |          |      | Owner decision **A4** must be documented first                     |
 | C2  | Delegations                           | C1                | Waiting (C1) |           |      |       |         |          |      |                                                                    |
-| D1  | Audit Viewer, Integrity & Export      | F3                | In PR        | (this PR) | ✔    | ✔     | pending | —        | —    | `docs/audit-viewer.md`. Daily pin event for WF-03 (N2)             |
+| D1  | Audit Viewer, Integrity & Export      | F3                | Done         | #13       | ✔    | ✔     | ✔       | —        | —    | `docs/audit-viewer.md`. Daily pin event for WF-03 (N2)             |
 | D2  | Historical Data Migration             | F3                | Ready        |           |      |       |         |          |      | EX-10 confirmed; WhatsApp evidence in production needs EX-12       |
-| D3  | Backup, Restore & Retention           | F2                | Ready        |           |      |       |         |          |      | Disposal stays disabled until EX-11                                |
+| D3  | Backup, Restore & Retention           | F2                | In PR        | (this PR) | ✔    | ✔     | pending | —        | —    | `docs/backup-restore.md`. Review screen: OD-6. Cron service: OD-7  |
 | E2  | Reports & Executive Dashboard         | F3                | Ready        |           |      |       |         |          |      |                                                                    |
 | N1  | n8n Integration & Event Notifications | F2                | Ready        |           |      |       |         |          |      | Email to non-owner addresses needs EX-08                           |
 | N2  | Scheduling, Escalation & Monitoring   | N1, F5            | Waiting (N1) |           |      |       |         |          |      |                                                                    |
@@ -64,6 +64,8 @@ Read this first after an interruption. Updated at every milestone.
 | -------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Railway API service                          | Not started | Existing project `naqsh`; Postgres 18.6 private; buckets `files`, `backups`. Billing was past due at R0: re-check before deploying.                                                |
 | Files bucket wiring (B2)                     | Not started | Set STORAGE_DRIVER=s3 + bucket variables on the API service; verify PUT/GET against the real bucket (`docs/attachments.md` §4)                                                     |
+| Backup cron service (D3)                     | Not started | Needs OD-7. Same build as the API + PostgreSQL 18 client; `node apps/api/dist/backup.js run` at `0 23 * * *` UTC; first run + restore drill against the real bucket in I4          |
+| Backup before migrations                     | Not started | The production deploy runs `backup.js run` + `verify` before `prisma migrate deploy` (§18.2)                                                                                       |
 | Database roles `migrator` / `app` on Railway | Not started | T-06 verified feasible in R0                                                                                                                                                       |
 | Production migrations                        | Not started | Backup + checksum before each migration (§18.2)                                                                                                                                    |
 | Vercel web (Hobby)                           | Not started | Project `naqsh`, no Git link. Set protection to Preview only (readiness §8)                                                                                                        |
@@ -79,6 +81,8 @@ Read this first after an interruption. Updated at every milestone.
 | OD-3 | Auth rate-limit numbers (defaults: 10 per email / 30 per client per 15 min) and link lifetimes (invitation 72 h, reset 60 min)                                                                                           | Nothing (defaults in place)        | §14.2, §16.3 has no values           |
 | OD-4 | Approve creating the n8n service (and its logical database) on Railway Hobby                                                                                                                                             | N1 live workflows                  | §18.1, cost approval rule            |
 | OD-5 | Sensitive-role **revocation** policy: who may remove FINANCE_MANAGER, CEO, DEPUTY_CEO, SENIOR_MANAGEMENT, AUDITOR or ADMIN, and with what approval. Until decided, disabling the user is the only way to end that access | Production use of A1               | `docs/domain-contracts.md` §4 item 5 |
+| OD-6 | Retention review: which role reviews records eligible for disposal and sets the legal hold, and who approves (endpoints and screen wait for this; disposal stays disabled until EX-11 anyway)                            | D3 review screen                   | docs/domain-contracts.md §4 item 4   |
+| OD-7 | Approve creating the backup **cron service** on Railway Hobby (daily, a few minutes of compute)                                                                                                                          | Production backups (D-44)          | §19.1, cost approval rule            |
 
 ## 4. External inputs (EX register, `docs/readiness.md` §13)
 
@@ -100,11 +104,12 @@ Read this first after an interruption. Updated at every milestone.
 
 ## 5. Change log
 
-| Date       | Change                                                                                                            |
-| ---------- | ----------------------------------------------------------------------------------------------------------------- |
-| 2026-11-16 | Tracker created with F3. F3 implemented (`docs/auth.md`); CI gains the API build step.                            |
-| 2026-11-16 | F3 merged (#8, `4355c9f`). A1 implemented (`docs/users-governance.md`).                                           |
-| 2026-11-17 | A1 merged (#9, `a53d165`). A2 implemented (`docs/projects-suppliers.md`).                                         |
-| 2026-11-17 | A2 merged (#10, `4cd7d5a`). B1 implemented (`docs/purchase-requests.md`); recovered after an unexpected shutdown. |
-| 2026-11-17 | B1 merged (#11, `0964096`). B2 implemented (`docs/attachments.md`).                                               |
-| 2026-11-17 | B2 merged (#12, `d2eae19`). D1 implemented (`docs/audit-viewer.md`); new event `audit.daily_pin`.                 |
+| Date       | Change                                                                                                                                                      |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-16 | Tracker created with F3. F3 implemented (`docs/auth.md`); CI gains the API build step.                                                                      |
+| 2026-11-16 | F3 merged (#8, `4355c9f`). A1 implemented (`docs/users-governance.md`).                                                                                     |
+| 2026-11-17 | A1 merged (#9, `a53d165`). A2 implemented (`docs/projects-suppliers.md`).                                                                                   |
+| 2026-11-17 | A2 merged (#10, `4cd7d5a`). B1 implemented (`docs/purchase-requests.md`); recovered after an unexpected shutdown.                                           |
+| 2026-11-17 | B1 merged (#11, `0964096`). B2 implemented (`docs/attachments.md`).                                                                                         |
+| 2026-11-17 | B2 merged (#12, `d2eae19`). D1 implemented (`docs/audit-viewer.md`); new event `audit.daily_pin`.                                                           |
+| 2026-11-17 | D1 merged (#13, `fb919ca`). D3 implemented (`docs/backup-restore.md`, `docs/runbooks/restore.md`); setting CFG-12.record_retention_years; OD-6, OD-7 added. |

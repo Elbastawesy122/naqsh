@@ -94,6 +94,11 @@ export const SettingsSchema = z.strictObject({
   /** CFG-12: daily backup time (Riyadh) and retention (D-44). */
   'CFG-12.backup_time': clockTime,
   'CFG-12.backup_retention_days': positiveInt(),
+  /**
+   * §20.3 (D-56): records become eligible for a disposal review this many years after closing.
+   * The spec gives the value (3, configurable) without a CFG number; it sits with retention here.
+   */
+  'CFG-12.record_retention_years': positiveInt().max(50),
 
   /** CFG-13: report schedule (Riyadh) and recipients (ND-15). */
   'CFG-13.weekly_report_day': Weekday,
@@ -136,6 +141,7 @@ export const DEFAULT_SETTINGS: Readonly<PolicySettings> = Object.freeze<PolicySe
   'CFG-11.max_event_age_hours': OUTBOX_MAX_AGE_SECONDS / 3600,
   'CFG-12.backup_time': '02:00',
   'CFG-12.backup_retention_days': 30,
+  'CFG-12.record_retention_years': 3,
   'CFG-13.weekly_report_day': 'SUN',
   'CFG-13.weekly_report_time': '08:00',
   'CFG-13.monthly_report_day': 'FIRST_BUSINESS_DAY',

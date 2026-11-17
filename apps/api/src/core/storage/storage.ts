@@ -21,7 +21,7 @@ export interface ObjectStorage {
   exists(key: string): Promise<boolean>;
 }
 
-const KEY = /^[a-z0-9][a-z0-9/_-]{0,200}$/;
+const KEY = /^[a-z0-9][a-z0-9/._-]{0,200}$/;
 export const assertKey = (key: string): void => {
   if (!KEY.test(key) || key.includes('..') || key.includes('//')) {
     throw new Error('Invalid storage key');
@@ -103,9 +103,24 @@ export interface SignInput {
   readonly region: string;
   readonly accessKeyId: string;
   readonly secretAccessKey: string;
+  /** Query parameters (e.g. ListObjectsV2), signed in canonical order. */
+  readonly query?: Readonly<Record<string, string>>;
 }
 
-/** The Authorization header value for one request (SigV4, service s3, no query string). */
+const rfc3986 = (value: string) =>
+  encodeURIComponent(value).replace(
+    /[!'()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+
+/** Canonical query string: names and values RFC 3986-encoded, sorted by name. */
+export const canonicalQuery = (query: Readonly<Record<string, string>> = {}) =>
+  Object.keys(query)
+    .sort()
+    .map((name) => `${rfc3986(name)}=${rfc3986(query[name] ?? '')}`)
+    .join('&');
+
+/** The Authorization header value for one request (SigV4, service s3). */
 export const signV4 = (input: SignInput): string => {
   const headers: Record<string, string> = {
     ...Object.fromEntries(
@@ -121,7 +136,7 @@ export const signV4 = (input: SignInput): string => {
   const canonicalRequest = [
     input.method,
     encodePath(input.path),
-    '',
+    canonicalQuery(input.query),
     canonicalHeaders,
     signedHeaders,
     input.payloadHash,

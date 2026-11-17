@@ -56,6 +56,8 @@ const DESCRIPTIONS: Readonly<Record<SettingKey, string>> = {
   'CFG-11.max_event_age_hours': 'Outbox maximum event age (hours)',
   'CFG-12.backup_time': 'Daily backup time (Riyadh, HH:MM)',
   'CFG-12.backup_retention_days': 'Backup retention (days)',
+  'CFG-12.record_retention_years':
+    'Years after closing before a record is listed for disposal review (§20.3)',
   'CFG-13.weekly_report_day': 'Weekly report day',
   'CFG-13.weekly_report_time': 'Weekly report time (Riyadh, HH:MM)',
   'CFG-13.monthly_report_day': 'Monthly report day',

@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createStorage, signV4 } from '../storage/index.js';
-import { createFilesystemStorage, createS3Storage } from '../storage/storage.js';
+import { createS3Bucket } from '../storage/bucket.js';
+import { canonicalQuery, createFilesystemStorage, createS3Storage } from '../storage/storage.js';
 
 describe('SigV4', () => {
   it('matches the AWS S3 documentation example (GET Object with a Range header)', () => {
@@ -124,5 +125,56 @@ describe('configuration', () => {
     expect(() => createStorage({ ...base, STORAGE_DRIVER: 's3', STORAGE_BUCKET: 'files' })).toThrow(
       'STORAGE_ENDPOINT, STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY',
     );
+  });
+});
+
+describe('ops bucket (backups)', () => {
+  const xml = (keys: string[], next?: string) =>
+    `<?xml version="1.0"?><ListBucketResult>${keys
+      .map(
+        (k) =>
+          `<Contents><Key>${k}</Key><LastModified>2031-01-01T00:00:00.000Z</LastModified><Size>3</Size></Contents>`,
+      )
+      .join('')}<IsTruncated>${next ? 'true' : 'false'}</IsTruncated>${
+      next ? `<NextContinuationToken>${next}</NextContinuationToken>` : ''
+    }</ListBucketResult>`;
+
+  it('lists across pages with signed query strings, and deletes only under its prefix', async () => {
+    const urls: string[] = [];
+    const pages = [xml(['db/a.dump'], 'tok/1'), xml(['db/b.dump'])];
+    const fakeFetch: typeof fetch = (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      urls.push(`${init?.method ?? 'GET'} ${url}`);
+      const body =
+        init?.method === 'GET' && url.includes('list-type') ? (pages.shift() ?? '') : null;
+      return Promise.resolve(new Response(body, { status: init?.method === 'DELETE' ? 204 : 200 }));
+    };
+    const bucket = createS3Bucket(
+      {
+        endpoint: 'https://storage.example.test',
+        region: 'auto',
+        bucket: 'backups',
+        accessKeyId: 'AK',
+        secretAccessKey: 'SK',
+        forcePathStyle: true,
+      },
+      'db/',
+      fakeFetch,
+    );
+    const listed = await bucket.list('db/');
+    expect(listed.map((o) => [o.key, o.size])).toEqual([
+      ['db/a.dump', 3],
+      ['db/b.dump', 3],
+    ]);
+    expect(urls[1]).toContain('continuation-token=tok%2F1');
+    await bucket.delete('db/a.dump');
+    await expect(bucket.delete('files/attachments/x')).rejects.toThrow('not allowed');
+    expect(urls.filter((u) => u.startsWith('DELETE'))).toEqual([
+      'DELETE https://storage.example.test/backups/db/a.dump',
+    ]);
+  });
+
+  it('canonical query strings are sorted and RFC 3986 encoded', () => {
+    expect(canonicalQuery({ prefix: 'db/', 'list-type': '2' })).toBe('list-type=2&prefix=db%2F');
   });
 });

@@ -8,6 +8,7 @@ import { createScheduler } from './core/scheduler/scheduler.js';
 import { createAuthModule } from './modules/auth/index.js';
 import { auditPinJob } from './modules/audit/index.js';
 import { buildModuleRoutes } from './modules/index.js';
+import { retentionJob } from './modules/ops/index.js';
 import { reviewFlagJob } from './modules/requests/index.js';
 
 const main = async () => {
@@ -21,6 +22,7 @@ const main = async () => {
   // Jobs are registered here by the phases that own them (B1, N1, N2, D3).
   scheduler.register(reviewFlagJob({ db, logger, config }));
   scheduler.register(auditPinJob({ db, logger, config }));
+  scheduler.register(retentionJob({ db, logger }));
   if (config.SCHEDULER_ENABLED) scheduler.start();
 
   const core = { db, config, logger, now: () => new Date() };

@@ -14,6 +14,7 @@ Procurement management system: purchase requests, approvals under `FIN-POL-007`,
 - **Purchase requests & review flags (B1):** [`docs/purchase-requests.md`](docs/purchase-requests.md)
 - **Attachments & file security (B2):** [`docs/attachments.md`](docs/attachments.md)
 - **Audit viewer, integrity & export (D1):** [`docs/audit-viewer.md`](docs/audit-viewer.md)
+- **Backup, restore & retention (D3):** [`docs/backup-restore.md`](docs/backup-restore.md), runbook [`docs/runbooks/restore.md`](docs/runbooks/restore.md)
 - **Domain model and contracts (F1):** [`docs/domain-contracts.md`](docs/domain-contracts.md), [`docs/api-catalog.md`](docs/api-catalog.md), [`docs/events-catalog.md`](docs/events-catalog.md)
 
 ## Status

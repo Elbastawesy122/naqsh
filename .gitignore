@@ -47,3 +47,4 @@ test-results/
 .vercel/
 # API (B2): local file storage (STORAGE_DRIVER=filesystem)
 .storage/
+.backups/
