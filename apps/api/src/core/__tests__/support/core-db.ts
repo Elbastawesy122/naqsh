@@ -70,6 +70,8 @@ export const setupCoreDatabase = async (): Promise<CoreTestEnv> => {
     RATE_LIMIT_MAX: 10_000,
     SCHEDULER_ENABLED: false,
     BACKUP_IN_PROCESS: false,
+    DEMO_OPEN_SIGNUP: false,
+    DEMO_SIGNUP_ROLES: [],
     APP_ORIGINS: [APP_ORIGIN],
     AUTH_SECRET: `auth-${randomBytes(24).toString('hex')}`,
     TOTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),

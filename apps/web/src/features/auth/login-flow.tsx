@@ -35,7 +35,7 @@ import { adoptSession, apiRequest, isApiError, type Session } from '@/lib/api';
 import { applyApiError } from '@/lib/forms/server-errors';
 import { useZodForm } from '@/lib/forms/use-zod-form';
 import { sessionQueryKey } from '@/lib/query/keys';
-import { FORGOT_PASSWORD_PATH, safeReturnPath } from '@/lib/routes';
+import { FORGOT_PASSWORD_PATH, safeReturnPath, SIGNUP_PATH } from '@/lib/routes';
 
 import { AuthCard, CodeField, CodeSchema, groupSecret, PasswordField } from './auth-ui';
 
@@ -232,6 +232,12 @@ function PasswordStep({ onDone }: { onDone: (response: z.output<typeof LoginResp
             className="text-sm text-primary underline-offset-4 hover:underline"
           >
             نسيت كلمة المرور؟
+          </Link>
+          <Link
+            href={SIGNUP_PATH}
+            className="text-sm text-primary underline-offset-4 hover:underline"
+          >
+            إنشاء حساب تجريبي
           </Link>
         </form>
       </Form>

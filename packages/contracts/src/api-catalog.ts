@@ -105,6 +105,25 @@ export const API_CATALOG: readonly Endpoint[] = [
 
   // Authentication (F3)
   {
+    method: 'GET',
+    path: '/api/auth/signup',
+    owner: 'F3',
+    module: 'auth',
+    access: publicAccess,
+    summary: 'Demo signup availability and selectable roles (DEMO_OPEN_SIGNUP)',
+    response: 'SignupOptionsResponse',
+  },
+  {
+    method: 'POST',
+    path: '/api/auth/signup',
+    owner: 'F3',
+    module: 'auth',
+    access: publicAccess,
+    summary: 'Demo self-registration with a chosen role (404 unless DEMO_OPEN_SIGNUP)',
+    request: 'SignupRequest',
+    response: 'SignupResponse',
+  },
+  {
     method: 'POST',
     path: '/api/auth/login',
     owner: 'F3',
