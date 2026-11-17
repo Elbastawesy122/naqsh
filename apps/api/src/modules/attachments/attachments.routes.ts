@@ -4,6 +4,7 @@
 import {
   AttachmentDto,
   RequestNo,
+  UploadTokenResponse,
   UploadAttachmentFields,
   Uuid,
   type VoidAttachmentRequest,
@@ -29,6 +30,7 @@ import {
   voidAttachment,
 } from './attachments.service.js';
 import { readUpload } from './multipart.js';
+import { issueUploadToken } from './upload-token.js';
 
 const AttachmentList = z.strictObject({ items: z.array(AttachmentDto) });
 
@@ -50,6 +52,28 @@ const readFileUpload = async (deps: AttachmentDeps, args: HandlerArgs) => {
 const contentDisposition = (name: string) => {
   const ascii = name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+};
+
+const sendUploadToken = (
+  args: HandlerArgs,
+  op: 'upload' | 'replace',
+  target: string,
+  path: string,
+) => {
+  const session = actorOf(args);
+  const { token, expiresAt } = issueUploadToken(
+    args.deps.config.AUTH_SECRET,
+    { sid: session.sessionId, uid: session.userId, op, target },
+    args.now,
+  );
+  const origin = args.deps.config.UPLOAD_PUBLIC_ORIGIN;
+  args.res.set('Cache-Control', 'no-store').json(
+    UploadTokenResponse.parse({
+      token,
+      uploadUrl: origin ? `${origin}/uploads/v1${path}` : null,
+      expiresAt: expiresAt.toISOString(),
+    }),
+  );
 };
 
 export const createAttachmentRoutes = (
@@ -83,6 +107,25 @@ export const createAttachmentRoutes = (
           ctxOf(args),
         );
         args.res.status(201).json(AttachmentDto.parse(created));
+      },
+    },
+    // §14.4 fallback (T-05): single-use tokens for the direct upload path on the Railway origin.
+    {
+      method: 'POST',
+      path: '/api/requests/{requestNo}/attachments/upload-token',
+      handler: (args) => {
+        const requestNo = parseOrThrow(RequestNo, args.req.params['requestNo']);
+        sendUploadToken(args, 'upload', requestNo, `/requests/${requestNo}/attachments`);
+        return Promise.resolve();
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/attachments/{attachmentId}/upload-token',
+      handler: (args) => {
+        const attachmentId = idOf(args);
+        sendUploadToken(args, 'replace', attachmentId, `/attachments/${attachmentId}/replace`);
+        return Promise.resolve();
       },
     },
     {

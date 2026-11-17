@@ -81,6 +81,8 @@ Every endpoint has an owner phase and an access rule. Permission checks are laye
 | POST | `/api/review-flags/{flagId}/review` | B1 | requests | `review_flags.review` |  | `ReviewFlagDecisionRequest` | `ReviewFlagDto` | Close an alert with a note (audited) |
 | GET | `/api/requests/{requestNo}/attachments` | B2 | attachments | `requests.read` |  |  | `AttachmentDto` | Attachments visible to the caller (§8.3) |
 | POST | `/api/requests/{requestNo}/attachments` | B2 | attachments | `requests.manage_own` |  | `UploadAttachmentFields` (multipart) | `AttachmentDto` | Upload (type, magic bytes, active content, 5 MB) |
+| POST | `/api/requests/{requestNo}/attachments/upload-token` | B2 | attachments | `requests.manage_own` |  |  | `UploadTokenResponse` | Single-use direct-upload token (§14.4 fallback, T-05) |
+| POST | `/api/attachments/{attachmentId}/upload-token` | B2 | attachments | `requests.manage_own` |  |  | `UploadTokenResponse` | Single-use direct-replace token (§14.4 fallback, T-05) |
 | GET | `/api/attachments/{attachmentId}/download` | B2 | attachments | any signed-in user |  |  |  | Download through the backend after the §8.3 visibility check |
 | POST | `/api/attachments/{attachmentId}/void` | B2 | attachments | `requests.manage_own` |  | `VoidAttachmentRequest` | `AttachmentDto` | Void (the original is kept) |
 | POST | `/api/attachments/{attachmentId}/replace` | B2 | attachments | `requests.manage_own` |  | `UploadAttachmentFields` (multipart) | `AttachmentDto` | Replace (the original is kept) |
@@ -117,7 +119,7 @@ Every endpoint has an owner phase and an access rule. Permission checks are laye
 | GET | `/integrations/v1/exceptions` | N2 | notifications | n8n key, scope `exceptions:read` |  |  | `ExceptionsResponse` | Open exceptions for WF-03 |
 | POST | `/integrations/v1/failures` | N2 | notifications | n8n key, scope `failures:write` |  | `WorkflowFailureRequest` | `WorkflowFailureResponse` | Record a workflow failure from WF-04 |
 
-Total: 95 endpoints. AI endpoints are added in AI1.
+Total: 97 endpoints. AI endpoints are added in AI1.
 
 ## Permission catalog (eight roles, §4.2, §8.2)
 

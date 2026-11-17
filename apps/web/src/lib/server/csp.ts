@@ -9,7 +9,8 @@
 // - style-src keeps 'unsafe-inline': Radix positions popovers with inline style attributes,
 //   which nonces cannot cover. Script execution is what the policy protects.
 // - Everything else is same-origin only: the API is reached through the same-origin rewrite,
-//   and fonts are self-hosted by next/font at build time.
+//   and fonts are self-hosted by next/font at build time. Exception (§14.4, T-05): connect-src
+//   also allows the API origin for direct uploads when NAQSH_API_ORIGIN is configured.
 
 import 'server-only';
 
@@ -18,12 +19,26 @@ export interface CspOptions {
   readonly dev: boolean;
   /** Add upgrade-insecure-requests (only meaningful when served over https). */
   readonly upgradeInsecureRequests: boolean;
+  /** §14.4 direct upload origin (the API's https origin); the only other origin the page may call. */
+  readonly uploadOrigin?: string | undefined;
+}
+
+/** Accepts only a bare https origin, so a misconfigured value can't widen the policy. */
+export function safeUploadOrigin(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' && url.origin === value.trim() ? url.origin : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function buildContentSecurityPolicy({
   nonce,
   dev,
   upgradeInsecureRequests,
+  uploadOrigin,
 }: CspOptions): string {
   const directives: [string, ...string[]][] = [
     ['default-src', "'self'"],
@@ -37,7 +52,7 @@ export function buildContentSecurityPolicy({
     ['style-src', "'self'", "'unsafe-inline'"],
     ['img-src', "'self'", 'data:', 'blob:'],
     ['font-src', "'self'"],
-    ['connect-src', "'self'"],
+    ['connect-src', "'self'", ...(uploadOrigin ? [uploadOrigin] : [])],
     ['object-src', "'none'"],
     ['base-uri', "'self'"],
     ['form-action', "'self'"],

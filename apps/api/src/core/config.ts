@@ -91,6 +91,13 @@ export const ConfigSchema = z.object({
   STORAGE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   STORAGE_FORCE_PATH_STYLE: booleanFlag,
 
+  // --- §14.4 upload fallback (T-05) ---
+  /** Public origin of this API (Railway URL) for direct uploads; unset = same-origin uploads only. */
+  UPLOAD_PUBLIC_ORIGIN: z
+    .url()
+    .refine((origin) => new URL(origin).origin === origin, 'must be a bare origin')
+    .optional(),
+
   // --- OD-7: daily backup inside the API service (no separate Railway cron service) ---
   /** Spawns `backup.js run-if-due` every 15 min (needs pg_dump 18 and BACKUP_STORAGE_*). */
   BACKUP_IN_PROCESS: booleanFlag,
