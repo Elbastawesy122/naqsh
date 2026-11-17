@@ -55,3 +55,9 @@ export {
   type ObjectStorage,
   type StorageConfig,
 } from './storage/index.js';
+export {
+  createFilesystemBucket,
+  createS3Bucket,
+  type BucketObject,
+  type OpsBucket,
+} from './storage/bucket.js';

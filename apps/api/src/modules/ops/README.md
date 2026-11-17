@@ -1,11 +1,11 @@
 # API module: `ops`
 
-| Item           | Value                                                                              |
-| -------------- | ---------------------------------------------------------------------------------- |
-| Owner phase(s) | D3                                                                                 |
-| Responsibility | Backup, restore and retention operations                                           |
-| Spec           | §16.2 (modules), §16.4 (repository layout), §23.2 (file ownership)                 |
-| Status         | **Empty.** F0 created this folder to fix ownership. There's no implementation yet. |
+| Item           | Value                                                                                               |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| Owner phase(s) | D3                                                                                                  |
+| Responsibility | Backup, restore and retention operations                                                            |
+| Spec           | §16.2 (modules), §16.4 (repository layout), §23.2 (file ownership)                                  |
+| Status         | D3: backups, restore record, retention identification (`docs/backup-restore.md`); disposal disabled |
 
 Rules:
 
