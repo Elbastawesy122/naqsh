@@ -41,3 +41,22 @@
 ## 4. Deployment notes
 
 Set `STORAGE_DRIVER=s3` and the `files` bucket's endpoint and credentials as Railway variables (`STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`; `STORAGE_REGION` and `STORAGE_FORCE_PATH_STYLE` as the bucket requires). The API refuses to start in production without them. Verify a PUT/GET round trip against the real bucket during deployment.
+
+## T-05 result and the §14.4 upload fallback (2026-11-17)
+
+Measured on production (`naqsh-sand.vercel.app`, Vercel Hobby). A 1 MB multipart POST through the
+same-origin rewrite reached the API (401 without a session). **4.4 MB and larger got `413
+FUNCTION_PAYLOAD_TOO_LARGE` from Vercel**, so the 5 MB limit (CFG-03) can't go through the rewrite.
+§14.4 defines the fallback for exactly this case, and it is implemented:
+
+| Step                                                                                         | Detail                                                                                                                                                                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/requests/{no}/attachments/upload-token` (or `/api/attachments/{id}/upload-token`) | Same origin, session + CSRF, `requests.manage_own`. Returns a 5-minute, **single-use** HMAC token bound to the session, user, operation and target, plus `uploadUrl`                                                                                                                                           |
+| `POST {API}/uploads/v1/requests/{no}/attachments` (or `/attachments/{id}/replace`)           | Railway origin. `X-Upload-Token` header, **no cookie**. CORS for `APP_ORIGINS` only and these two paths only. The bound session is re-loaded from the DB (revoked, idle or disabled = 401) and must be MFA-complete. Then the unchanged B2 upload/replace runs: type, magic bytes, active content, 5 MB, scope |
+| Web                                                                                          | `uploadWithToken` posts directly when `uploadUrl` is set; `connect-src` adds only `NAQSH_API_ORIGIN` (https, bare origin)                                                                                                                                                                                      |
+
+Without `UPLOAD_PUBLIC_ORIGIN` (local development) the token response has `uploadUrl: null` and the
+browser uses the same-origin endpoint. Tests: `direct-upload.db.test.ts` (4.9 MB upload, single use,
+wrong target, forged token, revoked session, executable refused, CORS). OD-2 is answered by this
+measurement. The remaining T-05 item is the owner's cross-browser check (Chrome/Safari/Firefox) of
+sign-in and a 5 MB upload.

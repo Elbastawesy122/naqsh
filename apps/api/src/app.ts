@@ -22,6 +22,8 @@ export interface AppOptions {
    * check, browser refusal and rate limit.
    */
   readonly integrationRouter?: RequestHandler;
+  /** §14.4 direct upload path (T-05 fallback), mounted at /uploads/v1 before the origin secret. */
+  readonly directUploadRouter?: RequestHandler;
 }
 
 export const createApp = (deps: CoreDeps, options: AppOptions = {}): Express => {
@@ -37,6 +39,7 @@ export const createApp = (deps: CoreDeps, options: AppOptions = {}): Express => 
     res.status(200).type('text/plain').set('Cache-Control', 'no-store').send('ok');
   });
   if (options.integrationRouter) app.use('/integrations/v1', options.integrationRouter);
+  if (options.directUploadRouter) app.use('/uploads/v1', options.directUploadRouter);
   app.use(requireOriginSecret(deps.config.ORIGIN_SECRET));
   app.use(
     generalRateLimit({

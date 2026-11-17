@@ -24,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { apiRequest } from '@/lib/api';
+import { apiRequest, uploadWithToken } from '@/lib/api';
 import { formErrorsFrom } from '@/lib/forms/server-errors';
 import { createQueryKeys } from '@/lib/query/keys';
 
@@ -88,12 +88,18 @@ export function AttachmentsPanel({
     form.set('file', file);
     setBusy(true);
     try {
-      await apiRequest(
-        replacing
+      // §14.4 fallback (T-05): files go straight to the API origin with a single-use token,
+      // because Vercel Hobby refuses proxied bodies above ~4.5 MB.
+      await uploadWithToken({
+        tokenPath: replacing
+          ? `/api/attachments/${replacing.id}/upload-token`
+          : `/api/requests/${requestNo}/attachments/upload-token`,
+        fallbackPath: replacing
           ? `/api/attachments/${replacing.id}/replace`
           : `/api/requests/${requestNo}/attachments`,
-        { method: 'POST', body: form, schema: AttachmentDto },
-      );
+        form,
+        schema: AttachmentDto,
+      });
       setReplacing(null);
       await refresh();
     } catch (caught) {

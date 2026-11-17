@@ -5,7 +5,7 @@ import {
   type ObjectStorage,
   type RouteImplementation,
 } from '../core/index.js';
-import { createAttachmentRoutes } from './attachments/index.js';
+import { buildDirectUploadRouter, createAttachmentRoutes } from './attachments/index.js';
 import { createAuditRoutes } from './audit/index.js';
 import {
   buildIntegrationRouter,
@@ -41,3 +41,7 @@ export const buildModuleRoutes = (
 /** The n8n integration API (N1), mounted by app.ts at /integrations/v1. */
 export const buildIntegrationApi = (core: CoreDeps) =>
   buildIntegrationRouter(core, createIntegrationRoutes());
+
+/** §14.4 direct upload path (T-05 fallback), mounted by app.ts at /uploads/v1. */
+export const buildDirectUploads = (core: CoreDeps, storage?: ObjectStorage) =>
+  buildDirectUploadRouter(core, storage ?? createStorage(core.config));

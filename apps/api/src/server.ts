@@ -11,7 +11,7 @@ import { createLogger, errorFields } from './core/logger.js';
 import { createScheduler } from './core/scheduler/scheduler.js';
 import { createAuthModule } from './modules/auth/index.js';
 import { auditPinJob } from './modules/audit/index.js';
-import { buildIntegrationApi, buildModuleRoutes } from './modules/index.js';
+import { buildDirectUploads, buildIntegrationApi, buildModuleRoutes } from './modules/index.js';
 import {
   followUpJob,
   outboxSenderJob,
@@ -81,6 +81,7 @@ const main = async () => {
   const app = createApp(core, {
     routes: buildModuleRoutes(core, auth.routes),
     integrationRouter: buildIntegrationApi(core),
+    directUploadRouter: buildDirectUploads(core),
   });
   const server = app.listen(config.PORT, () => {
     logger.info('API listening', { port: config.PORT, databaseRole: role.role });

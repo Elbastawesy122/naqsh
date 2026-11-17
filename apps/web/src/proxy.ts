@@ -14,7 +14,7 @@ import {
   upstreamHeaders,
   type ProxyBlockReason,
 } from '@/lib/server/api-proxy';
-import { buildContentSecurityPolicy, createNonce } from '@/lib/server/csp';
+import { buildContentSecurityPolicy, createNonce, safeUploadOrigin } from '@/lib/server/csp';
 
 function blocked(reason: ProxyBlockReason | 'invalid_path'): NextResponse {
   const correlationId = crypto.randomUUID();
@@ -57,6 +57,7 @@ function withCsp(request: NextRequest): NextResponse {
     nonce,
     dev: process.env.NODE_ENV === 'development',
     upgradeInsecureRequests: request.nextUrl.protocol === 'https:',
+    uploadOrigin: safeUploadOrigin(process.env['NAQSH_API_ORIGIN']),
   });
 
   const headers = new Headers(request.headers);

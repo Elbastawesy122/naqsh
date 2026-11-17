@@ -28,6 +28,17 @@ export const UploadAttachmentFields = z.strictObject({
   category: z.enum(['QUOTATION', 'EXCEPTION_SUPPORT', 'SUPPORTING']),
 });
 export const VoidAttachmentRequest = z.strictObject({ reason: Reason });
+/**
+ * §14.4 upload fallback (T-05 measured: Vercel Hobby caps proxied bodies at ~4.5 MB). A short-lived,
+ * single-use token for ONE upload or replace by the signed-in user, sent in the X-Upload-Token header
+ * (never a cookie) to `uploadUrl` on the Railway origin. `uploadUrl` is null where the direct path is
+ * not configured (local development): the client then uses the same-origin endpoint.
+ */
+export const UploadTokenResponse = z.strictObject({
+  token: z.string().min(1),
+  uploadUrl: z.url().nullable(),
+  expiresAt: IsoDateTime,
+});
 
 export const AttachmentDto = z.strictObject({
   id: Uuid,

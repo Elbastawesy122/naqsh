@@ -21,7 +21,12 @@ export {
   resolveProjectScope,
   type ProjectScope,
 } from './auth/scope.js';
-export { SESSION_COOKIE, hashSessionToken, type AuthSession } from './auth/session.js';
+export {
+  SESSION_COOKIE,
+  hashSessionToken,
+  loadSessionById,
+  type AuthSession,
+} from './auth/session.js';
 export { CSRF_HEADER, csrfTokenFor } from './http/csrf.js';
 export { ORIGIN_SECRET_HEADER } from './http/security.js';
 export { requestContext, type RequestContext } from './context.js';

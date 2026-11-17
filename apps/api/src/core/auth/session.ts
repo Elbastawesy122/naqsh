@@ -67,8 +67,28 @@ export const loadSession = async (
   now: Date,
 ): Promise<AuthSession | undefined> => {
   if (!token || !PLAUSIBLE_TOKEN.test(token)) return undefined;
+  return loadSessionWhere(db, { tokenHash: hashSessionToken(token) }, timeouts, now);
+};
+
+/**
+ * The same checks and sliding window for a session identified by id: used by the §14.4 direct
+ * upload path, whose single-use token is bound to the session that requested it (no cookie there).
+ */
+export const loadSessionById = (
+  db: Db,
+  sessionId: string,
+  timeouts: SessionTimeouts,
+  now: Date,
+): Promise<AuthSession | undefined> => loadSessionWhere(db, { id: sessionId }, timeouts, now);
+
+const loadSessionWhere = async (
+  db: Db,
+  where: { tokenHash: string } | { id: string },
+  timeouts: SessionTimeouts,
+  now: Date,
+): Promise<AuthSession | undefined> => {
   const session = await db.session.findUnique({
-    where: { tokenHash: hashSessionToken(token) },
+    where,
     include: { user: { select: { status: true, roles: { select: { role: true } } } } },
   });
   if (!session) return undefined;
