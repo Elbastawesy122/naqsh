@@ -12,6 +12,7 @@ Procurement management system: purchase requests, approvals under `FIN-POL-007`,
 - **Users, roles & governance (A1):** [`docs/users-governance.md`](docs/users-governance.md)
 - **Projects & suppliers (A2):** [`docs/projects-suppliers.md`](docs/projects-suppliers.md)
 - **Purchase requests & review flags (B1):** [`docs/purchase-requests.md`](docs/purchase-requests.md)
+- **Attachments & file security (B2):** [`docs/attachments.md`](docs/attachments.md)
 - **Domain model and contracts (F1):** [`docs/domain-contracts.md`](docs/domain-contracts.md), [`docs/api-catalog.md`](docs/api-catalog.md), [`docs/events-catalog.md`](docs/events-catalog.md)
 
 ## Status

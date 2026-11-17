@@ -6,6 +6,8 @@
 // is used only to arrange what the app role can't do (tampering, role checks). The role and the
 // database are dropped at the end; the random password is never printed.
 import { randomBytes } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import pg from 'pg';
 
@@ -75,6 +77,11 @@ export const setupCoreDatabase = async (): Promise<CoreTestEnv> => {
     AUTH_RATE_LIMIT_WINDOW_MS: 15 * 60_000,
     AUTH_RATE_LIMIT_PER_EMAIL: 10_000,
     AUTH_RATE_LIMIT_PER_CLIENT: 10_000,
+    // Uploaded test files go to a throwaway directory (synthetic samples only).
+    STORAGE_DRIVER: 'filesystem',
+    STORAGE_DIR: join(tmpdir(), `naqsh-test-storage-${randomBytes(6).toString('hex')}`),
+    STORAGE_REGION: 'auto',
+    STORAGE_FORCE_PATH_STYLE: false,
   };
   const logger = createLogger('silent');
 

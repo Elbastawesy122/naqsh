@@ -1,11 +1,11 @@
 # API module: `attachments`
 
-| Item           | Value                                                                              |
-| -------------- | ---------------------------------------------------------------------------------- |
-| Owner phase(s) | B2                                                                                 |
-| Responsibility | Upload, validation, storage, download and replacement of files                     |
-| Spec           | §16.2 (modules), §16.4 (repository layout), §23.2 (file ownership)                 |
-| Status         | **Empty.** F0 created this folder to fix ownership. There's no implementation yet. |
+| Item           | Value                                                                                                     |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| Owner phase(s) | B2                                                                                                        |
+| Responsibility | Upload, validation, storage, download and replacement of files                                            |
+| Spec           | §16.2 (modules), §16.4 (repository layout), §23.2 (file ownership)                                        |
+| Status         | B2 implemented (`docs/attachments.md`): file checks, private-bucket storage, viewing matrix, void/replace |
 
 Rules:
 

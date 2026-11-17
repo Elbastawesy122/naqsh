@@ -77,6 +77,19 @@ export const ConfigSchema = z.object({
     .default(15 * 60_000),
   AUTH_RATE_LIMIT_PER_EMAIL: z.coerce.number().int().min(1).default(10),
   AUTH_RATE_LIMIT_PER_CLIENT: z.coerce.number().int().min(1).default(30),
+
+  // --- B2 file storage (§10.2, D-51) ---
+  /** `s3` (Railway Storage Bucket; required in production) or `filesystem` (local only). */
+  STORAGE_DRIVER: z.enum(['s3', 'filesystem']).default('filesystem'),
+  /** Directory for the filesystem driver (development and tests). */
+  STORAGE_DIR: z.string().min(1).default('.storage'),
+  /** S3-compatible endpoint of the private `files` bucket, e.g. the Railway bucket endpoint. */
+  STORAGE_ENDPOINT: z.url().optional(),
+  STORAGE_REGION: z.string().min(1).default('auto'),
+  STORAGE_BUCKET: z.string().min(1).optional(),
+  STORAGE_ACCESS_KEY_ID: z.string().min(1).optional(),
+  STORAGE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  STORAGE_FORCE_PATH_STYLE: booleanFlag,
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

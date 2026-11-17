@@ -30,6 +30,10 @@ describe('loadConfig', () => {
       AUTH_RATE_LIMIT_WINDOW_MS: 900_000,
       AUTH_RATE_LIMIT_PER_EMAIL: 10,
       AUTH_RATE_LIMIT_PER_CLIENT: 30,
+      STORAGE_DRIVER: 'filesystem',
+      STORAGE_DIR: '.storage',
+      STORAGE_REGION: 'auto',
+      STORAGE_FORCE_PATH_STYLE: false,
     });
   });
 
