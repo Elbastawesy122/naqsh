@@ -91,6 +91,23 @@ export const ConfigSchema = z.object({
   STORAGE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   STORAGE_FORCE_PATH_STYLE: booleanFlag,
 
+  // --- Demo environment (owner decision 2026-11-17): open signup with a chosen role ---
+  /**
+   * Public self-registration with ANY selected role, active at once (MFA still enrolled at first
+   * sign-in). For the demonstration deployment only. Must be false for institutional use.
+   */
+  DEMO_OPEN_SIGNUP: booleanFlag,
+  /** Roles offered at demo signup (comma-separated Role values); empty = every role. */
+  DEMO_SIGNUP_ROLES: z
+    .string()
+    .optional()
+    .transform((value) =>
+      (value ?? '')
+        .split(',')
+        .map((role) => role.trim())
+        .filter((role) => role !== ''),
+    ),
+
   // --- §14.4 upload fallback (T-05) ---
   /** Public origin of this API (Railway URL) for direct uploads; unset = same-origin uploads only. */
   UPLOAD_PUBLIC_ORIGIN: z

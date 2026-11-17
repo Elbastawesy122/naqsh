@@ -10,7 +10,7 @@
 // security (invitation accepted, MFA enrolled or recovered, password reset) are audited.
 import { randomBytes } from 'node:crypto';
 
-import { PERMISSIONS, type Role } from '@naqsh/contracts';
+import { PERMISSIONS, type Role, Role as RoleSchema } from '@naqsh/contracts';
 
 import {
   AppError,
@@ -809,6 +809,73 @@ export const resetPassword = async (
 // ------------------------------------------------------------------------------------------------
 // First admin (§14.1 "no default users; the first Admin by a one-time command that sends an invite")
 // ------------------------------------------------------------------------------------------------
+
+// ------------------------------------------------------------------------------------------------
+// Demo self-registration (owner decision 2026-11-17; DEMO_OPEN_SIGNUP only)
+// ------------------------------------------------------------------------------------------------
+
+/** Roles selectable at demo signup: DEMO_SIGNUP_ROLES filtered to real roles, or every role. */
+export const demoSignupRoles = (config: Config): Role[] => {
+  const all: Role[] = [...RoleSchema.options];
+  const chosen = config.DEMO_SIGNUP_ROLES.filter((r): r is Role => (all as string[]).includes(r));
+  return chosen.length > 0 ? chosen : all;
+};
+
+/**
+ * Creates an ACTIVE account with the chosen role (the role's real permissions apply at once). The
+ * password follows the normal rules and is hashed as always; the user enrolls an authenticator at
+ * first sign-in, exactly like an accepted invitation. Audited as user.self_registered (with the
+ * role) so every demo role assignment is traceable. Refused (404) unless DEMO_OPEN_SIGNUP=true.
+ */
+export const demoSignup = async (
+  deps: AuthServiceDeps,
+  input: { fullName: string; email: string; password: string; role: Role; client: string },
+  correlationId: string,
+  now: Date,
+): Promise<{ userId: string; role: Role }> => {
+  if (!deps.config.DEMO_OPEN_SIGNUP) throw new AppError('NOT_FOUND');
+  deps.limiter.hit('signup', { email: input.email, client: input.client }, now);
+  if (!demoSignupRoles(deps.config).includes(input.role)) {
+    throw new AppError('VALIDATION_FAILED', undefined, [
+      { path: 'role', message: 'هذا الدور غير متاح للتسجيل.' },
+    ]);
+  }
+  assertPassword(input.password, input.email);
+  const passwordHash = await hashPassword(input.password);
+  return withTransaction(deps.db, async (tx) => {
+    const existing = await tx.user.findUnique({
+      where: { email: input.email },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new AppError('STATE_CONFLICT', 'Email already registered.', [
+        { path: 'email', message: 'هذا البريد مسجّل مسبقًا. سجّل الدخول بدلًا من ذلك.' },
+      ]);
+    }
+    const user = await tx.user.create({
+      data: {
+        email: input.email,
+        fullName: input.fullName,
+        status: 'ACTIVE',
+        passwordHash,
+        mfaEnabled: false,
+        roles: { create: [{ role: input.role }] },
+        createdAt: now,
+      },
+      select: { id: true },
+    });
+    await writeAudit(tx, {
+      actor: { type: 'PRINCIPAL', userId: user.id },
+      action: 'user.self_registered',
+      entityType: 'user',
+      entityId: user.id,
+      changes: { roles: [input.role], demoOpenSignup: true },
+      correlationId,
+      occurredAt: now,
+    });
+    return { userId: user.id, role: input.role };
+  });
+};
 
 export const createFirstAdmin = async (
   deps: Pick<AuthServiceDeps, 'db' | 'config'>,

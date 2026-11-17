@@ -27,6 +27,8 @@ Every endpoint has an owner phase and an access rule. Permission checks are laye
 | GET | `/api/lookups/users` | F2 | core | `users.manage` |  |  | `LookupResponse` | Short user list for admin pickers |
 | GET | `/api/settings` | F2 | core | `settings.manage` |  |  |  | Configurable values (CFG-xx) |
 | PATCH | `/api/settings/{key}` | F2 | core | `settings.manage` | yes | `UpdateSettingRequest` |  | Change a configurable value (audited) |
+| GET | `/api/auth/signup` | F3 | auth | public |  |  | `SignupOptionsResponse` | Demo signup availability and selectable roles (DEMO_OPEN_SIGNUP) |
+| POST | `/api/auth/signup` | F3 | auth | public |  | `SignupRequest` | `SignupResponse` | Demo self-registration with a chosen role (404 unless DEMO_OPEN_SIGNUP) |
 | POST | `/api/auth/login` | F3 | auth | public |  | `LoginRequest` | `LoginResponse` | Password step of login |
 | POST | `/api/auth/mfa/totp/verify` | F3 | auth | password step done, MFA pending |  | `TotpVerifyRequest` | `MeResponse` | Complete login with an authenticator code |
 | POST | `/api/auth/mfa/email-otp/request` | F3 | auth | password step done, MFA pending |  |  | `UniformAcceptedResponse` | Send a fallback email OTP (D-39) |
@@ -119,7 +121,7 @@ Every endpoint has an owner phase and an access rule. Permission checks are laye
 | GET | `/integrations/v1/exceptions` | N2 | notifications | n8n key, scope `exceptions:read` |  |  | `ExceptionsResponse` | Open exceptions for WF-03 |
 | POST | `/integrations/v1/failures` | N2 | notifications | n8n key, scope `failures:write` |  | `WorkflowFailureRequest` | `WorkflowFailureResponse` | Record a workflow failure from WF-04 |
 
-Total: 97 endpoints. AI endpoints are added in AI1.
+Total: 99 endpoints. AI endpoints are added in AI1.
 
 ## Permission catalog (eight roles, §4.2, §8.2)
 

@@ -5,6 +5,8 @@ export const LOGIN_PATH = '/login';
 export const INVITE_PATH = '/invite';
 export const FORGOT_PASSWORD_PATH = '/forgot-password';
 export const RESET_PASSWORD_PATH = '/reset-password';
+/** Demo self-registration (server switch DEMO_OPEN_SIGNUP; the page says so when closed). */
+export const SIGNUP_PATH = '/signup';
 
 /** Pages that work without a session: the "session expired" redirect must not fire on them. */
 export const PUBLIC_PATHS: readonly string[] = [
@@ -12,6 +14,7 @@ export const PUBLIC_PATHS: readonly string[] = [
   INVITE_PATH,
   FORGOT_PASSWORD_PATH,
   RESET_PASSWORD_PATH,
+  SIGNUP_PATH,
 ];
 
 export const isPublicPath = (pathname: string): boolean =>
