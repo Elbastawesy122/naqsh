@@ -103,7 +103,7 @@ Every endpoint has an owner phase and an access rule. Permission checks are laye
 | GET | `/api/legacy/requests/{legacyRequestId}` | D2 | legacy | `legacy.read` |  |  | `LegacyRequestDto` | Historical request with its review notes |
 | POST | `/api/legacy/requests/{legacyRequestId}/notes` | D2 | legacy | `legacy.add_review_notes` |  | `AddLegacyReviewNoteRequest` |  | Add a review note (never edited) |
 | GET | `/api/reports/summary` | E2 | reports | `reports.read` |  | `ReportQuery` | `ReportSummaryResponse` | Status, project, timing, overdue and exception figures |
-| GET | `/api/reports/approver-performance` | E2 | reports | `reports.approver_performance` |  | `ReportQuery` |  | Approver performance (D-57) |
+| GET | `/api/reports/approver-performance` | E2 | reports | `reports.approver_performance` |  | `ReportQuery` | `ApproverPerformanceResponse` | Approver performance (D-57) |
 | GET | `/api/reports/executive-dashboard` | E2 | reports | `reports.executive_dashboard` |  | `ReportQuery` | `ReportSummaryResponse` | Aggregated dashboard, no personal data |
 | GET | `/api/notifications` | N1 | notifications | any signed-in user |  |  | `NotificationDto` | Own in-app notifications |
 | POST | `/api/notifications/{notificationId}/read` | N1 | notifications | any signed-in user |  |  |  | Mark an own notification read |
