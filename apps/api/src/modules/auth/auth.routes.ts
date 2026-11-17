@@ -10,6 +10,9 @@ import {
   MeResponse,
   type ReauthRequest,
   type ResetPasswordRequest,
+  SignupOptionsResponse,
+  type SignupRequest,
+  SignupResponse,
   type TotpEnrollConfirmRequest,
   TotpEnrollResponse,
   type TotpVerifyRequest,
@@ -28,6 +31,8 @@ import {
   acceptInvitation,
   type AuthServiceDeps,
   confirmTotpEnrollment,
+  demoSignup,
+  demoSignupRoles,
   describeSession,
   forgotPassword,
   type IssuedSession,
@@ -84,6 +89,35 @@ export const createAuthRoutes = (deps: AuthServiceDeps): readonly RouteImplement
   };
 
   return [
+    {
+      method: 'GET',
+      path: '/api/auth/signup',
+      handler: (args) => {
+        noStore(args.res);
+        args.res.json(
+          SignupOptionsResponse.parse({
+            enabled: deps.config.DEMO_OPEN_SIGNUP,
+            roles: deps.config.DEMO_OPEN_SIGNUP ? demoSignupRoles(deps.config) : [],
+          }),
+        );
+        return Promise.resolve();
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/auth/signup',
+      handler: async (args) => {
+        const body = args.body as Body<typeof SignupRequest>;
+        const created = await demoSignup(
+          deps,
+          { ...body, client: args.context.clientIp },
+          args.context.correlationId,
+          args.now,
+        );
+        noStore(args.res);
+        args.res.status(201).json(SignupResponse.parse(created));
+      },
+    },
     {
       method: 'POST',
       path: '/api/auth/login',

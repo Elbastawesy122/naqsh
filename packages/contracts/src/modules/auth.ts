@@ -38,6 +38,22 @@ export const TotpEnrollResponse = z.strictObject({
 });
 export const TotpEnrollConfirmRequest = z.strictObject({ code: Otp });
 
+/**
+ * Open demo signup (owner decision 2026-11-17, demo environment only). Server-side switch
+ * DEMO_OPEN_SIGNUP; disabled (404) everywhere else. The role is validated against Role.
+ */
+export const SignupOptionsResponse = z.strictObject({
+  enabled: z.boolean(),
+  roles: z.array(Role),
+});
+export const SignupRequest = z.strictObject({
+  fullName: RequiredText(200),
+  email: Email,
+  password: NewPassword,
+  role: Role,
+});
+export const SignupResponse = z.strictObject({ userId: Uuid, role: Role });
+
 export const ForgotPasswordRequest = z.strictObject({ email: Email });
 export const ResetPasswordRequest = z.strictObject({ token: OneTimeToken, password: NewPassword });
 /** Same response whether or not the email exists (§14.2). */
