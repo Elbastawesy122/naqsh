@@ -31,6 +31,11 @@ export const createApp = (deps: CoreDeps, options: AppOptions = {}): Express => 
 
   app.use(correlationMiddleware(deps.logger));
   app.use(securityHeaders());
+  // Liveness for the platform health check (Railway can't send the origin secret). Says nothing
+  // but "ok": no version, no database state. Readiness with details stays at /api/health.
+  app.get('/healthz', (_req, res) => {
+    res.status(200).type('text/plain').set('Cache-Control', 'no-store').send('ok');
+  });
   if (options.integrationRouter) app.use('/integrations/v1', options.integrationRouter);
   app.use(requireOriginSecret(deps.config.ORIGIN_SECRET));
   app.use(

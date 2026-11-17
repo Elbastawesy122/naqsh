@@ -1,0 +1,103 @@
+# Production deployment (deployment phase; §18.2, D-46, D-53, ND-32).
+# Manual only: run from `main` with "DEPLOY" typed as confirmation (GitHub Free has no environment
+# reviewers for private repos: the typed confirmation and main-only rule are the approved workaround).
+# The API image is built by Railway (railway.json); its pre-deploy command takes a verified backup
+# before migrating. Secrets: RAILWAY_TOKEN (project token, production), VERCEL_TOKEN.
+name: Deploy (production)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: What to deploy
+        type: choice
+        options: [both, api, web]
+        default: both
+      confirm:
+        description: Type DEPLOY to confirm a production deployment
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+env:
+  RAILWAY_CLI: 5.71.0
+  VERCEL_CLI: 65.10.0
+  WEB_ORIGIN: https://naqsh-sand.vercel.app
+
+jobs:
+  guard:
+    name: Confirmation and branch check
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Refuse anything but a confirmed run from main
+        if: ${{ inputs.confirm != 'DEPLOY' || github.ref != 'refs/heads/main' }}
+        run: |
+          echo "Production deploys run from main with confirm=DEPLOY." >&2
+          exit 1
+
+  api:
+    name: API → Railway (naqsh-api)
+    needs: guard
+    if: ${{ inputs.target == 'both' || inputs.target == 'api' }}
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Deploy (Railway builds apps/api/Dockerfile, runs release.js, health-checks /healthz)
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: npx --yes "@railway/cli@${RAILWAY_CLI}" up --ci --service naqsh-api --environment production
+
+  web:
+    name: Web → Vercel (Hobby)
+    needs: [guard, api]
+    if: ${{ !failure() && !cancelled() && (inputs.target == 'both' || inputs.target == 'web') }}
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 30
+    env:
+      VERCEL_ORG_ID: team_D1rrAV3S4jITD0jL4ZpvVBMl
+      VERCEL_PROJECT_ID: prj_7BAYnVWi3V7JMdVUc7aQUzaLBFup
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Enable pnpm (Corepack)
+        run: corepack enable
+      - name: Pull production settings, build, deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          npx --yes "vercel@${VERCEL_CLI}" pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes "vercel@${VERCEL_CLI}" build --prod --token="$VERCEL_TOKEN"
+          npx --yes "vercel@${VERCEL_CLI}" deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+  smoke:
+    name: Smoke tests (§18.2)
+    needs: [api, web]
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Web, proxied API health, and the API refusing direct calls
+        env:
+          API_ORIGIN: ${{ vars.NAQSH_API_ORIGIN }}
+        run: |
+          set -euo pipefail
+          code() { curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$1"; }
+          test "$(code "$WEB_ORIGIN/login")" = 200
+          test "$(code "$WEB_ORIGIN/api/health")" = 200
+          if [ -n "${API_ORIGIN:-}" ]; then
+            test "$(code "$API_ORIGIN/healthz")" = 200
+            test "$(code "$API_ORIGIN/api/health")" = 403
+          fi
+          echo "Smoke tests passed."

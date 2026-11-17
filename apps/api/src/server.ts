@@ -1,5 +1,9 @@
 // API process entrypoint (F2). Validates configuration, refuses a privileged database role,
 // starts HTTP and (optionally) the scheduler, and shuts down cleanly on SIGTERM/SIGINT.
+import { spawn } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { createApp } from './app.js';
 import { loadConfig } from './core/config.js';
 import { assertApplicationRole, createDbClient, inspectDatabaseRole } from './core/db/client.js';
@@ -35,6 +39,38 @@ const main = async () => {
   // N2 generators (§12.2-12.4): reminders, escalation, delegation notices, report periods.
   scheduler.register(followUpJob({ db, logger, config }));
   scheduler.register(reportPeriodJob({ db, logger, config }));
+  // OD-7: the daily backup runs from this service (lowest cost: no cron service). The child process
+  // is the tested D3 CLI; it decides itself whether today's backup is due or already done.
+  if (config.BACKUP_IN_PROCESS) {
+    const script = join(dirname(fileURLToPath(import.meta.url)), 'backup.js');
+    scheduler.register({
+      name: 'ops.backup',
+      intervalMs: 15 * 60_000,
+      run: ({ logger: jobLogger }) =>
+        new Promise<void>((resolve, reject) => {
+          const child = spawn(process.execPath, ['--enable-source-maps', script, 'run-if-due'], {
+            stdio: ['ignore', 'pipe', 'pipe'],
+            env: process.env,
+          });
+          let out = '';
+          child.stdout.on('data', (chunk: Buffer) => {
+            out += chunk.toString('utf8');
+          });
+          child.stderr.on('data', (chunk: Buffer) => {
+            out += chunk.toString('utf8');
+          });
+          child.on('error', reject);
+          child.on('close', (code) => {
+            const summary = out.trim().split('\n').slice(-1)[0] ?? '';
+            if (code === 0) {
+              jobLogger.info('backup check', { result: summary.slice(0, 300) });
+              resolve();
+            } else
+              reject(new Error(`backup.js exited with ${String(code)}: ${summary.slice(0, 300)}`));
+          });
+        }),
+    });
+  }
   if (config.SCHEDULER_ENABLED) scheduler.start();
 
   const core = { db, config, logger, now: () => new Date() };

@@ -2,6 +2,9 @@
 // the Admin during a restore (docs/runbooks/restore.md).
 //
 //   node dist/backup.js run                       daily: dump + checksum, retention, file copy
+//   node dist/backup.js pre-migration             backup + checksum verification (release.js, §18.2)
+//   node dist/backup.js run-if-due                run once a day after CFG-12 time (OD-7: started
+//                                                 by the API scheduler every 15 min, no cron service)
 //   node dist/backup.js verify --key <db/...dump> checksum check before a restore
 //   node dist/backup.js record-restore --executor <admin user id> --backup <key>
 //        --result SUCCEEDED|FAILED --export-ref <key of the audit export taken before>
@@ -26,7 +29,27 @@ import {
   createLogger,
   type OpsBucket,
 } from '../core/index.js';
-import { DB_PREFIX, recordRestore, runDailyBackup, verifyBackup } from '../modules/ops/index.js';
+import { getSetting } from '../core/settings/settings.service.js';
+import {
+  DB_PREFIX,
+  dumpKeyFor,
+  recordRestore,
+  runDailyBackup,
+  verifyBackup,
+} from '../modules/ops/index.js';
+
+/** run-if-due gives up for the day after this many recorded failures (each alerts the Admin). */
+const MAX_DAILY_ATTEMPTS = 3;
+
+/** Today's CFG-12 backup instant: `HH:MM` Riyadh (UTC+3) on the Riyadh date of `now`. */
+export const scheduledBackupAt = (time: string, now: Date): Date => {
+  const [h, m] = time.split(':').map(Number);
+  const riyadh = new Date(now.getTime() + 3 * 3_600_000);
+  return new Date(
+    Date.UTC(riyadh.getUTCFullYear(), riyadh.getUTCMonth(), riyadh.getUTCDate(), h ?? 0, m ?? 0) -
+      3 * 3_600_000,
+  );
+};
 
 const flag = z
   .enum(['true', 'false'])
@@ -161,7 +184,38 @@ const main = async () => {
   const logger = createLogger(env.LOG_LEVEL, { service: 'naqsh-backup' });
   const db = createDbClient(env.DATABASE_URL);
   try {
-    if (command === 'run') {
+    if (command === 'run-if-due') {
+      const now = new Date();
+      const scheduled = scheduledBackupAt(await getSetting(db, 'CFG-12.backup_time', logger), now);
+      if (now < scheduled) {
+        process.stdout.write(`Backup not due before ${scheduled.toISOString()}\n`);
+        return;
+      }
+      const failures = await db.workflowFailure.count({
+        where: { workflowName: 'backup.daily', occurredAt: { gte: scheduled } },
+      });
+      if (failures >= MAX_DAILY_ATTEMPTS) {
+        process.stdout.write(`Backup skipped: ${String(failures)} failed attempts today\n`);
+        return;
+      }
+      const bucket = backupsBucket(env);
+      const since = dumpKeyFor(scheduled);
+      const months = [
+        ...new Set([scheduled, now].map((d) => dumpKeyFor(d).split('/').slice(0, 3).join('/'))),
+      ];
+      for (const prefix of months) {
+        const done = (await bucket.list(`${prefix}/`)).some(
+          (o) =>
+            o.key.endsWith('.dump') &&
+            (o.key.split('/').pop() ?? '') >= (since.split('/').pop() ?? ''),
+        );
+        if (done) {
+          process.stdout.write('Backup already done today\n');
+          return;
+        }
+      }
+    }
+    if (command === 'run' || command === 'run-if-due') {
       const result = await runDailyBackup(
         {
           db,
@@ -173,6 +227,26 @@ const main = async () => {
         new Date(),
       );
       process.stdout.write(`Backup ${result.dump.key} sha256 ${result.dump.sha256}\n`);
+      return;
+    }
+    if (command === 'pre-migration') {
+      // §18.2: a pg_dump with a verified checksum before any migration (run by release.js).
+      const backups = backupsBucket(env);
+      const result = await runDailyBackup(
+        {
+          db,
+          logger,
+          backups,
+          files: filesBucket(env),
+          dump: pgDump(env.PG_DUMP, env.BACKUP_DATABASE_URL ?? env.DATABASE_URL),
+        },
+        new Date(),
+      );
+      const check = await verifyBackup(backups, result.dump.key);
+      if (!check.ok) throw new Error(`Pre-migration backup ${result.dump.key}: checksum mismatch`);
+      process.stdout.write(
+        `Pre-migration backup ${result.dump.key} verified (sha256 ${check.actual})\n`,
+      );
       return;
     }
     if (command === 'verify') {

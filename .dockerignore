@@ -1,0 +1,22 @@
+# Keep the API image build context small and free of secrets (deployment phase).
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/test-results
+**/playwright-report
+**/.storage
+**/.backups
+**/*.tsbuildinfo
+.git
+.github
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+docs
+n8n
+apps/web/**
+!apps/web/package.json
+Procurement-System-Analysis-Updated.md
