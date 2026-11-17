@@ -21,6 +21,12 @@ import { INTEGRATION_SCOPES } from '@naqsh/contracts';
 import pg from 'pg';
 import { z } from 'zod';
 
+import { loadConfig } from '../core/config.js';
+import { newCorrelationId } from '../core/context.js';
+import { createDbClient } from '../core/db/client.js';
+import { createLogger } from '../core/logger.js';
+import { createFirstAdmin, mailerFromConfig, templates } from '../modules/auth/index.js';
+
 const here = dirname(fileURLToPath(import.meta.url));
 const apiRoot = join(here, '..');
 
@@ -138,7 +144,44 @@ const main = async () => {
       await client.end();
     }
   }
+  await bootstrapFirstAdmin();
   log('done');
+};
+
+/**
+ * 5. First Admin bootstrap (owner decision 2026-11-17): only when FIRST_ADMIN_EMAIL and
+ * FIRST_ADMIN_NAME are set AND the users table is empty (createFirstAdmin refuses otherwise, under a
+ * table lock). The invitation goes by email through Resend (D-49); the one-time link is never
+ * written to the logs. Remove the two variables after the Admin has signed in.
+ */
+const bootstrapFirstAdmin = async () => {
+  const email = process.env['FIRST_ADMIN_EMAIL']?.trim().toLowerCase();
+  const fullName = process.env['FIRST_ADMIN_NAME']?.trim();
+  if (!email || !fullName) return;
+  const config = loadConfig(process.env);
+  const db = createDbClient(config.DATABASE_URL);
+  try {
+    if ((await db.user.count()) > 0) {
+      log('first admin: skipped (users already exist)');
+      return;
+    }
+    const result = await createFirstAdmin(
+      { db, config },
+      { email, fullName },
+      newCorrelationId(),
+      new Date(),
+    );
+    const logger = createLogger(config.LOG_LEVEL, { service: 'naqsh-release' });
+    const mailer = mailerFromConfig(config, logger);
+    const sent = await mailer.send(
+      templates.invitation(email, fullName, result.link, config.INVITATION_TTL_HOURS),
+    );
+    log(
+      `first admin: created (user id ${result.userId}); invitation email ${sent ? 'sent' : 'NOT sent'}; link valid until ${result.expiresAt.toISOString()}`,
+    );
+  } finally {
+    await db.$disconnect();
+  }
 };
 
 main().catch((error: unknown) => {

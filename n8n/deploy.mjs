@@ -62,7 +62,7 @@ const all = async (path) => {
 };
 
 const naqshWorkflows = async () =>
-  (await all('/workflows')).filter((w) => w.name.startsWith('Naqsh WF-'));
+  (await all('/workflows')).filter((w) => w.name.startsWith('Naqsh WF-') && !w.isArchived);
 
 if (args.has('--status')) {
   for (const w of await naqshWorkflows())
