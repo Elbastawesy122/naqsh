@@ -171,8 +171,21 @@ describe('WF-01 validate', () => {
       /Unsupported/,
     );
     expect(() => validate(envelope('request.approved', { event_id: 'x' }))).toThrow(/event_id/);
-    expect(() => validate(envelope('request.approved', { recipients: [] }))).toThrow(/recipients/);
+    expect(() => validate(envelope('request.approved', { recipients: 'x' }))).toThrow(/recipients/);
+    expect(() => validate(envelope('request.approved', { recipients: undefined }))).toThrow(
+      /recipients/,
+    );
+    expect(() => validate(envelope('request.exploded', { recipients: [] }))).toThrow(/Unknown/);
   });
+
+  it.each(['audit.daily_pin', 'supplier.pending_approval', 'report.period_closed'])(
+    'acknowledges %s with no recipients (no role holder yet) instead of failing',
+    (type) => {
+      expect(validate(envelope(type, { recipients: [] }))).toEqual([
+        { json: { kind: 'ack', event_id: EVENT_ID, event_type: type, reason: 'no_recipients' } },
+      ]);
+    },
+  );
 
   it('deduplicates recipients', () => {
     const r = { user_id: USER, name: 'x', email: 'a@b.c', role_in_event: 'r' };

@@ -33,4 +33,9 @@ COPY --from=build --chown=node:node /repo /repo
 USER node
 WORKDIR /repo/apps/api
 EXPOSE 3000
-CMD ["node", "--enable-source-maps", "--max-old-space-size=200", "dist/server.js"]
+# Memory is sized for the 300 MB container cap (docs/deployment.md §2). About 100 MB of the process
+# is outside the V8 heap (code, Prisma/pg, buffers), so the old-space heap gets 128 MB and the young
+# generation is kept small. V8 then collects garbage before the container limit is reached, and a
+# real exhaustion ends the process at once (Railway restarts it) instead of thrashing at the cap.
+# Source maps stay in dist/ for offline mapping; parsing them at runtime costs memory and CPU.
+CMD ["node", "--max-old-space-size=128", "--max-semi-space-size=4", "dist/server.js"]
