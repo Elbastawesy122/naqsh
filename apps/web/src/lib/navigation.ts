@@ -74,7 +74,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'التقارير',
     href: '/reports',
     anyOf: ['reports.read', 'reports.executive_dashboard'],
-    available: false,
+    available: true,
     phase: 'E2',
   },
   {

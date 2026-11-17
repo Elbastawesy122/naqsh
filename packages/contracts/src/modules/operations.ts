@@ -147,6 +147,21 @@ export const ReportSummaryResponse = z.strictObject({
   quoteExceptionCount: z.number().int().min(0),
   /** Transparency indicator for D-21 (ND-38). */
   multiStepSamePersonCount: z.number().int().min(0),
+  /** True for Admin's operational view (§8.2): counts and timings only, amounts reported as 0. */
+  amountsHidden: z.boolean(),
+});
+/** Approver performance (D-57): Finance Manager and Senior Management only. */
+export const ApproverPerformanceResponse = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      userId: Uuid,
+      fullName: z.string(),
+      decisions: z.number().int().min(0),
+      approvals: z.number().int().min(0),
+      rejections: z.number().int().min(0),
+      averageDecisionHours: z.number().min(0).nullable(),
+    }),
+  ),
 });
 
 // Notifications (N1)

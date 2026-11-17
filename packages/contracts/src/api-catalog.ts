@@ -853,6 +853,7 @@ export const API_CATALOG: readonly Endpoint[] = [
     access: p('reports.approver_performance'),
     summary: 'Approver performance (D-57)',
     request: 'ReportQuery',
+    response: 'ApproverPerformanceResponse',
   },
   {
     method: 'GET',

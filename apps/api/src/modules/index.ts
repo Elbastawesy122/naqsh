@@ -8,6 +8,7 @@ import {
 import { createAttachmentRoutes } from './attachments/index.js';
 import { createAuditRoutes } from './audit/index.js';
 import { createProjectRoutes } from './projects/index.js';
+import { createReportRoutes } from './reports/index.js';
 import { createRequestRoutes } from './requests/index.js';
 import { createSupplierRoutes } from './suppliers/index.js';
 
@@ -28,4 +29,5 @@ export const buildModuleRoutes = (
   ...createRequestRoutes(core),
   ...createAttachmentRoutes(core, options.storage ?? createStorage(core.config)),
   ...createAuditRoutes(core),
+  ...createReportRoutes(core),
 ];
