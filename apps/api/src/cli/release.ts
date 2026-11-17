@@ -25,7 +25,13 @@ import { loadConfig } from '../core/config.js';
 import { newCorrelationId } from '../core/context.js';
 import { createDbClient } from '../core/db/client.js';
 import { createLogger } from '../core/logger.js';
-import { createFirstAdmin, mailerFromConfig, templates } from '../modules/auth/index.js';
+import { withTransaction as withTx } from '../core/db/transaction.js';
+import {
+  createFirstAdmin,
+  issueInvitation,
+  mailerFromConfig,
+  templates,
+} from '../modules/auth/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const apiRoot = join(here, '..');
@@ -161,8 +167,28 @@ const bootstrapFirstAdmin = async () => {
   const config = loadConfig(process.env);
   const db = createDbClient(config.DATABASE_URL);
   try {
+    const logger = createLogger(config.LOG_LEVEL, { service: 'naqsh-release' });
+    const mailer = mailerFromConfig(config, logger);
+    // Until EX-08, Resend delivers only to the inbox that owns the Resend account; the owner can
+    // name that inbox here. It only ever receives the link of THIS still-invited Admin.
+    const deliverTo = process.env['FIRST_ADMIN_DELIVER_TO']?.trim().toLowerCase() ?? email;
     if ((await db.user.count()) > 0) {
-      log('first admin: skipped (users already exist)');
+      const admin = await db.user.findUnique({
+        where: { email },
+        select: { id: true, status: true },
+      });
+      if (admin?.status !== 'INVITED' || !process.env['FIRST_ADMIN_DELIVER_TO']) {
+        log('first admin: skipped (users already exist)');
+        return;
+      }
+      // Re-issue for an Admin who never activated (previous unused links expire).
+      const reissued = await withTx(db, (tx) => issueInvitation(tx, config, admin.id, new Date()));
+      const sent = await mailer.send(
+        templates.invitation(deliverTo, fullName, reissued.link, config.INVITATION_TTL_HOURS),
+      );
+      log(
+        `first admin: invitation re-issued (user id ${admin.id}); email ${sent ? 'sent' : 'NOT sent'} to the configured inbox; link valid until ${reissued.expiresAt.toISOString()}`,
+      );
       return;
     }
     const result = await createFirstAdmin(
@@ -171,10 +197,8 @@ const bootstrapFirstAdmin = async () => {
       newCorrelationId(),
       new Date(),
     );
-    const logger = createLogger(config.LOG_LEVEL, { service: 'naqsh-release' });
-    const mailer = mailerFromConfig(config, logger);
     const sent = await mailer.send(
-      templates.invitation(email, fullName, result.link, config.INVITATION_TTL_HOURS),
+      templates.invitation(deliverTo, fullName, result.link, config.INVITATION_TTL_HOURS),
     );
     log(
       `first admin: created (user id ${result.userId}); invitation email ${sent ? 'sent' : 'NOT sent'}; link valid until ${result.expiresAt.toISOString()}`,
