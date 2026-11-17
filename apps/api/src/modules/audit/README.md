@@ -1,11 +1,11 @@
 # API module: `audit`
 
-| Item           | Value                                                                              |
-| -------------- | ---------------------------------------------------------------------------------- |
-| Owner phase(s) | D1 (viewer, integrity, export); D3 (retention)                                     |
-| Responsibility | Audit log viewing, chain verification, protected export, retention                 |
-| Spec           | §16.2 (modules), §16.4 (repository layout), §23.2 (file ownership)                 |
-| Status         | **Empty.** F0 created this folder to fix ownership. There's no implementation yet. |
+| Item           | Value                                                                                         |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| Owner phase(s) | D1 (viewer, integrity, export); D3 (retention)                                                |
+| Responsibility | Audit log viewing, chain verification, protected export, retention                            |
+| Spec           | §16.2 (modules), §16.4 (repository layout), §23.2 (file ownership)                            |
+| Status         | D1 implemented (`docs/audit-viewer.md`): query, verification, protected export, daily pin job |
 
 Rules:
 

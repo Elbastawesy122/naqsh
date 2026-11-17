@@ -96,9 +96,9 @@ Every endpoint has an owner phase and an access rule. Permission checks are laye
 | POST | `/api/delegations/{delegationId}/approve` | C2 | delegations | `delegations.approve` | yes |  | `DelegationDto` | Approve (not the delegate); notifies parties |
 | POST | `/api/delegations/{delegationId}/reject` | C2 | delegations | `delegations.approve` | yes | `RejectDelegationRequest` | `DelegationDto` | Reject with a reason |
 | POST | `/api/delegations/{delegationId}/end` | C2 | delegations | `delegations.end_early` | yes | `EndDelegationRequest` | `DelegationDto` | End early with a reason (D-20) |
-| GET | `/api/audit-logs` | D1 | audit | `audit.read` |  | `AuditQuery` | `AuditLogEntryDto` | Query the audit log |
+| GET | `/api/audit-logs` | D1 | audit | `audit.read` |  | `AuditQuery` | `AuditLogPage` | Query the audit log |
 | POST | `/api/audit-logs/verify` | D1 | audit | `audit.verify` |  |  | `AuditVerifyResponse` | Verify the hash chain |
-| POST | `/api/audit-logs/export` | D1 | audit | `audit.export` | yes | `AuditExportRequest` | `AuditExportManifest` | Protected CSV export with manifest (D-37) |
+| POST | `/api/audit-logs/export` | D1 | audit | `audit.export` | yes | `AuditExportRequest` | `AuditExportResponse` | Protected CSV export with manifest (D-37) |
 | GET | `/api/legacy/requests` | D2 | legacy | `legacy.read` |  |  | `LegacyRequestDto` | Historical requests (read-only) |
 | GET | `/api/legacy/requests/{legacyRequestId}` | D2 | legacy | `legacy.read` |  |  | `LegacyRequestDto` | Historical request with its review notes |
 | POST | `/api/legacy/requests/{legacyRequestId}/notes` | D2 | legacy | `legacy.add_review_notes` |  | `AddLegacyReviewNoteRequest` |  | Add a review note (never edited) |

@@ -31,6 +31,7 @@ Rules: names are `<entity>.<past_action>`; adding an optional field keeps the ve
 | `supplier.suspended` | 1 | suppliers (A2) | `supplier_id`, `name` |
 | `review_flag.created` | 1 | requests (B1) | `flag_type`, `request_no`, `related_request_no` |
 | `attachment.accepted` | 1 | attachments (B2) | `attachment_id`, `request_id`, `category` |
+| `audit.daily_pin` | 1 | audit (D1) | `pin_date`, `last_seq`, `last_hash`, `chain_valid` |
 | `integration.event_dead` | 1 | sender (N1) | `event_type`, `event_id`, `last_error` |
 | `report.period_closed` | 1 | scheduler (N2) | `period`, `snapshot_id` |
 | `ai.suggestion.ready` | 1 | ai-support (Release 2, AI1) | `request_no`, `suggestion_id`, `status` |
