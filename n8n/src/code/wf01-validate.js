@@ -45,8 +45,21 @@ const kind = REPORT_EVENTS.has(body.event_type) ? 'report' : 'email';
 if (kind === 'email' && !EMAIL_EVENTS.has(body.event_type)) {
   throw new Error(`Unknown event_type ${body.event_type}`);
 }
-if (!Array.isArray(body.recipients) || body.recipients.length === 0) {
-  throw new Error('Invalid envelope: recipients');
+if (!Array.isArray(body.recipients)) throw new Error('Invalid envelope: recipients');
+// A known event with nobody to tell is valid: the backend chose the recipients (§12.5) and found no
+// active holder of the role (e.g. no Auditor yet for audit.daily_pin). Acknowledge it so the event
+// completes as DISPATCHED instead of failing, retrying for 24 h and going DEAD.
+if (body.recipients.length === 0) {
+  return [
+    {
+      json: {
+        kind: 'ack',
+        event_id: body.event_id,
+        event_type: body.event_type,
+        reason: 'no_recipients',
+      },
+    },
+  ];
 }
 const seen = new Set();
 const out = [];

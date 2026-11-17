@@ -100,6 +100,13 @@ Webhook (POST /webhook/naqsh-wf01, Header Auth, respond after last node)
      └─ error → Record failed → Fail execution (500 → backend retry)
 ```
 
+A known event with an **empty recipient list** is acknowledged without email (`kind: 'ack'`,
+`reason: 'no_recipients'`). The backend chooses recipients from active role holders (§12.5). When
+nobody holds the role yet (for example no Auditor for `audit.daily_pin`, no Finance Manager for
+`supplier.pending_approval`), the event still completes as DISPATCHED. Before the 2026-11-17 fix it
+failed every retry, went DEAD after 24 h, and made WF-04 raise "فشل تنفيذ Naqsh WF-01" on every
+attempt. A missing or non-array `recipients` field still fails the run.
+
 Settings: successful executions are not saved and failed ones are (§12.6 hardening). Unknown event
 types or versions fail the execution, so the event goes through backend retries to DEAD and the
 Admin notice instead of disappearing.

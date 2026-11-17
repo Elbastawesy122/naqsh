@@ -23,7 +23,15 @@ The service has **hard limits of 0.1 vCPU and 300 MB RAM**, set with `serviceIns
 and read back. At Railway Hobby rates ($20 per vCPU-month, $10 per GB-month) the worst case is
 $2.00 + $3.00 = **$5.00/month**, even if the service used its full allowance all month. Expected use
 is about $2 (≈ 150–200 MB, a few % of the CPU cap). No volume, 1 replica, no other resource was
-created. Node's heap is capped at 200 MB to stay inside the memory limit.
+created.
+
+**Memory sizing (fixed 2026-11-17).** About 100 MB of the process is outside the V8 heap, so the
+API runs with `--max-old-space-size=128 --max-semi-space-size=4` and without `--enable-source-maps`.
+The first setting (a 200 MB old space) let the heap grow lazily until the process reached the
+300 MB cap. On 2026-11-17 at 21:36 UTC it sat at 307 MB with the CPU pinned at the 0.1 vCPU cap,
+answered nothing for about 12 minutes (n8n: "connection aborted"), and was then restarted. With
+the smaller heap V8 collects garbage before the cap is reached, and a real exhaustion exits at once.
+Railway's `ON_FAILURE` policy then restarts the service in about a minute.
 
 ## 3. OD-7: daily backup without a cron service
 
