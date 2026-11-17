@@ -10,53 +10,53 @@ Columns: _Impl_ = implemented, _Local_ = tested locally, _CI_ = verified in CI, 
 
 Read this first after an interruption. Updated at every milestone.
 
-| Item                     | Value                                                                                                                                        |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Last verified completed  | D3 merged (#14, `1a937e6`, CI green incl. real pg_dump/pg_restore round trip)                                                                |
-| Current phase / task     | E2: implemented, local tests pass, PR to open                                                                                                |
-| Branch                   | `phase/e2-reports` (from `1a937e6`)                                                                                                          |
-| Uncommitted changes      | None expected after the E2 commit; check `git status`                                                                                        |
-| Latest successful checks | contracts 140; `test:db` E2 5/5, D3 7/7; typecheck + lint clean                                                                              |
-| Outstanding failures     | None in CI. Locally, a DB suite occasionally fails at setup under memory pressure and passes on rerun.                                       |
-| Deployment               | Nothing deployed (Railway API, Vercel, n8n all "Not started", §2)                                                                            |
-| n8n workflows            | None built or activated (N1 not started; OD-4 for the n8n service)                                                                           |
-| Next exact action        | Open the E2 PR → CI → squash-merge → next: N1 (n8n integration; live workflows need OD-4), then D2 (C1 blocked by OD-1/A4)                   |
-| Local machine notes      | Native PG via `pnpm dev:postgres start`; DB tests through a node wrapper that loads `.env` without printing it; run heavy jobs one at a time |
+| Item                     | Value                                                                                                                                                                            |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Last verified completed  | E2 merged (#15, `299b8bf`, CI green)                                                                                                                                             |
+| Current phase / task     | Between phases. Group 2 done except C1/C2 (blocked by OD-1/A4) and D2                                                                                                            |
+| Branch                   | `main` at `299b8bf` (this checkpoint PR aside)                                                                                                                                   |
+| Uncommitted changes      | None                                                                                                                                                                             |
+| Latest successful checks | contracts 140; `test:db` E2 5/5, D3 7/7; typecheck + lint clean                                                                                                                  |
+| Outstanding failures     | None in CI. Locally, a DB suite occasionally fails at setup under memory pressure and passes on rerun.                                                                           |
+| Deployment               | Nothing deployed (Railway API, Vercel, n8n all "Not started", §2)                                                                                                                |
+| n8n workflows            | None built or activated (N1 not started; OD-4 for the n8n service)                                                                                                               |
+| Next exact action        | Start N1 (n8n integration: outbox sender, integration endpoints, HMAC, WF-01 export) on `phase/n1-integration`; live workflows need OD-4. Then D2 (historical import, EX-10), N2 |
+| Local machine notes      | Native PG via `pnpm dev:postgres start`; DB tests through a node wrapper that loads `.env` without printing it; run heavy jobs one at a time                                     |
 
 ## 1. Phases
 
-| ID  | Phase                                 | Depends on        | Status       | PR        | Impl | Local | CI      | Deployed | Prod | Notes                                                              |
-| --- | ------------------------------------- | ----------------- | ------------ | --------- | ---- | ----- | ------- | -------- | ---- | ------------------------------------------------------------------ |
-| R0  | Readiness Gate                        | —                 | Done         | —         | n/a  | n/a   | n/a     | n/a      | n/a  | `docs/readiness.md`                                                |
-| F0  | Repository & Engineering Baseline     | R0                | Done         | #1        | ✔    | ✔     | ✔       | —        | —    | `docs/engineering-baseline.md`                                     |
-| F1  | Domain Model & Shared Contracts       | F0                | Done         | #2        | ✔    | ✔     | ✔       | —        | —    | `docs/domain-contracts.md`                                         |
-| F2  | Backend Core                          | F1                | Done         | #4, #7    | ✔    | ✔     | ✔       | —        | —    | `docs/backend-core.md`                                             |
-| F4  | Frontend Foundation                   | F1                | Done         | #5, #6    | ✔    | ✔     | ✔       | —        | —    | Deployment acceptance moved to the Deployment step (owner)         |
-| F5  | Business Rules & Policy Engine        | F1                | Done         | #3        | ✔    | ✔     | ✔       | —        | —    | A4 deferred to C1                                                  |
-| F3  | Authentication & MFA                  | F2, F4            | Done         | #8        | ✔    | ✔     | ✔       | —        | —    | `docs/auth.md`. T-05 needs a deployment                            |
-| A1  | Users, Roles & Governance             | F3                | Done         | #9        | ✔    | ✔     | ✔       | —        | —    | `docs/users-governance.md`. Sensitive-role revocation: OD-5        |
-| A2  | Projects & Suppliers                  | F3                | Done         | #10       | ✔    | ✔     | ✔       | —        | —    | `docs/projects-suppliers.md`                                       |
-| B1  | Purchase Requests & Review Flags      | F3, F5            | Done         | #11       | ✔    | ✔     | ✔       | —        | —    | `docs/purchase-requests.md`                                        |
-| B2  | Attachments & File Security           | F3                | Done         | #12       | ✔    | ✔     | ✔       | —        | —    | `docs/attachments.md`. Production upload acceptance needs **T-05** |
-| C1  | Approval Workflow                     | F3, F5            | **Blocked**  |           |      |       |         |          |      | Owner decision **A4** must be documented first                     |
-| C2  | Delegations                           | C1                | Waiting (C1) |           |      |       |         |          |      |                                                                    |
-| D1  | Audit Viewer, Integrity & Export      | F3                | Done         | #13       | ✔    | ✔     | ✔       | —        | —    | `docs/audit-viewer.md`. Daily pin event for WF-03 (N2)             |
-| D2  | Historical Data Migration             | F3                | Ready        |           |      |       |         |          |      | EX-10 confirmed; WhatsApp evidence in production needs EX-12       |
-| D3  | Backup, Restore & Retention           | F2                | Done         | #14       | ✔    | ✔     | ✔       | —        | —    | `docs/backup-restore.md`. Review screen: OD-6. Cron service: OD-7  |
-| E2  | Reports & Executive Dashboard         | F3                | In PR        | (this PR) | ✔    | ✔     | pending | —        | —    | `docs/reports.md`                                                  |
-| N1  | n8n Integration & Event Notifications | F2                | Ready        |           |      |       |         |          |      | Email to non-owner addresses needs EX-08                           |
-| N2  | Scheduling, Escalation & Monitoring   | N1, F5            | Waiting (N1) |           |      |       |         |          |      |                                                                    |
-| AI1 | AI Foundation in n8n                  | N1, B2            | Waiting      |           |      |       |         |          |      | Release 2                                                          |
-| AI2 | Policy Pack & Evaluation              | AI1               | Waiting      |           |      |       |         |          |      | Release 2                                                          |
-| AG1 | Document Intelligence (WF-05)         | AI1, AI2          | Waiting      |           |      |       |         |          |      | Release 2                                                          |
-| AG2 | Compliance & Risk Review (WF-06)      | AG1, B1, C1       | Waiting      |           |      |       |         |          |      | Release 3                                                          |
-| AG3 | Procurement Assistant (WF-07)         | AI1, AI2, C2      | Waiting      |           |      |       |         |          |      | Release 3                                                          |
-| AG4 | Insights & Ops Narratives (WF-08)     | AI1, E2, N2       | Waiting      |           |      |       |         |          |      | Release 4                                                          |
-| I1  | Integration & E2E (MVP)               | Group 2 + Group 3 | Waiting      |           |      |       |         |          |      |                                                                    |
-| I2  | Security & Authorization Review       | I1                | Waiting      |           |      |       |         |          |      |                                                                    |
-| I3  | Performance & Failure Scenarios       | I1                | Waiting      |           |      |       |         |          |      | EX-07 for volumes (else a documented test value)                   |
-| I4  | Production Readiness & Handover       | I2, I3            | Waiting      |           |      |       |         |          |      | Real operation needs EX-01…EX-06, EX-08                            |
-| I5  | AI Release Gate                       | AG + I4           | Waiting      |           |      |       |         |          |      | Needs EX-13, EX-18 before any AI goes live                         |
+| ID  | Phase                                 | Depends on        | Status       | PR     | Impl | Local | CI  | Deployed | Prod | Notes                                                              |
+| --- | ------------------------------------- | ----------------- | ------------ | ------ | ---- | ----- | --- | -------- | ---- | ------------------------------------------------------------------ |
+| R0  | Readiness Gate                        | —                 | Done         | —      | n/a  | n/a   | n/a | n/a      | n/a  | `docs/readiness.md`                                                |
+| F0  | Repository & Engineering Baseline     | R0                | Done         | #1     | ✔    | ✔     | ✔   | —        | —    | `docs/engineering-baseline.md`                                     |
+| F1  | Domain Model & Shared Contracts       | F0                | Done         | #2     | ✔    | ✔     | ✔   | —        | —    | `docs/domain-contracts.md`                                         |
+| F2  | Backend Core                          | F1                | Done         | #4, #7 | ✔    | ✔     | ✔   | —        | —    | `docs/backend-core.md`                                             |
+| F4  | Frontend Foundation                   | F1                | Done         | #5, #6 | ✔    | ✔     | ✔   | —        | —    | Deployment acceptance moved to the Deployment step (owner)         |
+| F5  | Business Rules & Policy Engine        | F1                | Done         | #3     | ✔    | ✔     | ✔   | —        | —    | A4 deferred to C1                                                  |
+| F3  | Authentication & MFA                  | F2, F4            | Done         | #8     | ✔    | ✔     | ✔   | —        | —    | `docs/auth.md`. T-05 needs a deployment                            |
+| A1  | Users, Roles & Governance             | F3                | Done         | #9     | ✔    | ✔     | ✔   | —        | —    | `docs/users-governance.md`. Sensitive-role revocation: OD-5        |
+| A2  | Projects & Suppliers                  | F3                | Done         | #10    | ✔    | ✔     | ✔   | —        | —    | `docs/projects-suppliers.md`                                       |
+| B1  | Purchase Requests & Review Flags      | F3, F5            | Done         | #11    | ✔    | ✔     | ✔   | —        | —    | `docs/purchase-requests.md`                                        |
+| B2  | Attachments & File Security           | F3                | Done         | #12    | ✔    | ✔     | ✔   | —        | —    | `docs/attachments.md`. Production upload acceptance needs **T-05** |
+| C1  | Approval Workflow                     | F3, F5            | **Blocked**  |        |      |       |     |          |      | Owner decision **A4** must be documented first                     |
+| C2  | Delegations                           | C1                | Waiting (C1) |        |      |       |     |          |      |                                                                    |
+| D1  | Audit Viewer, Integrity & Export      | F3                | Done         | #13    | ✔    | ✔     | ✔   | —        | —    | `docs/audit-viewer.md`. Daily pin event for WF-03 (N2)             |
+| D2  | Historical Data Migration             | F3                | Ready        |        |      |       |     |          |      | EX-10 confirmed; WhatsApp evidence in production needs EX-12       |
+| D3  | Backup, Restore & Retention           | F2                | Done         | #14    | ✔    | ✔     | ✔   | —        | —    | `docs/backup-restore.md`. Review screen: OD-6. Cron service: OD-7  |
+| E2  | Reports & Executive Dashboard         | F3                | Done         | #15    | ✔    | ✔     | ✔   | —        | —    | `docs/reports.md`                                                  |
+| N1  | n8n Integration & Event Notifications | F2                | Ready        |        |      |       |     |          |      | Email to non-owner addresses needs EX-08                           |
+| N2  | Scheduling, Escalation & Monitoring   | N1, F5            | Waiting (N1) |        |      |       |     |          |      |                                                                    |
+| AI1 | AI Foundation in n8n                  | N1, B2            | Waiting      |        |      |       |     |          |      | Release 2                                                          |
+| AI2 | Policy Pack & Evaluation              | AI1               | Waiting      |        |      |       |     |          |      | Release 2                                                          |
+| AG1 | Document Intelligence (WF-05)         | AI1, AI2          | Waiting      |        |      |       |     |          |      | Release 2                                                          |
+| AG2 | Compliance & Risk Review (WF-06)      | AG1, B1, C1       | Waiting      |        |      |       |     |          |      | Release 3                                                          |
+| AG3 | Procurement Assistant (WF-07)         | AI1, AI2, C2      | Waiting      |        |      |       |     |          |      | Release 3                                                          |
+| AG4 | Insights & Ops Narratives (WF-08)     | AI1, E2, N2       | Waiting      |        |      |       |     |          |      | Release 4                                                          |
+| I1  | Integration & E2E (MVP)               | Group 2 + Group 3 | Waiting      |        |      |       |     |          |      |                                                                    |
+| I2  | Security & Authorization Review       | I1                | Waiting      |        |      |       |     |          |      |                                                                    |
+| I3  | Performance & Failure Scenarios       | I1                | Waiting      |        |      |       |     |          |      | EX-07 for volumes (else a documented test value)                   |
+| I4  | Production Readiness & Handover       | I2, I3            | Waiting      |        |      |       |     |          |      | Real operation needs EX-01…EX-06, EX-08                            |
+| I5  | AI Release Gate                       | AG + I4           | Waiting      |        |      |       |     |          |      | Needs EX-13, EX-18 before any AI goes live                         |
 
 ## 2. Deployment
 
@@ -114,3 +114,4 @@ Read this first after an interruption. Updated at every milestone.
 | 2026-11-17 | B2 merged (#12, `d2eae19`). D1 implemented (`docs/audit-viewer.md`); new event `audit.daily_pin`.                                                           |
 | 2026-11-17 | D1 merged (#13, `fb919ca`). D3 implemented (`docs/backup-restore.md`, `docs/runbooks/restore.md`); setting CFG-12.record_retention_years; OD-6, OD-7 added. |
 | 2026-11-17 | D3 merged (#14, `1a937e6`). E2 implemented (`docs/reports.md`); Admin operational view hides amounts.                                                       |
+| 2026-11-17 | E2 merged (#15, `299b8bf`). Checkpoint: Group 2 complete except C1/C2 (OD-1) and D2.                                                                        |
