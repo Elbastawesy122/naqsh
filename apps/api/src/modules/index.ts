@@ -7,6 +7,11 @@ import {
 } from '../core/index.js';
 import { createAttachmentRoutes } from './attachments/index.js';
 import { createAuditRoutes } from './audit/index.js';
+import {
+  buildIntegrationRouter,
+  createIntegrationRoutes,
+  createNotificationRoutes,
+} from './notifications/index.js';
 import { createProjectRoutes } from './projects/index.js';
 import { createReportRoutes } from './reports/index.js';
 import { createRequestRoutes } from './requests/index.js';
@@ -30,4 +35,9 @@ export const buildModuleRoutes = (
   ...createAttachmentRoutes(core, options.storage ?? createStorage(core.config)),
   ...createAuditRoutes(core),
   ...createReportRoutes(core),
+  ...createNotificationRoutes(core),
 ];
+
+/** The n8n integration API (N1), mounted by app.ts at /integrations/v1. */
+export const buildIntegrationApi = (core: CoreDeps) =>
+  buildIntegrationRouter(core, createIntegrationRoutes());

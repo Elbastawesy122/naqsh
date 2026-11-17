@@ -75,6 +75,8 @@ model OutboxEvent {
   correlationId  String       @map("correlation_id")
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   dispatchedAt   DateTime?    @map("dispatched_at") @db.Timestamptz(3)
+  /// Start of the current retry window; set by an Admin resend (N1, migration 0005).
+  retrySince     DateTime?    @map("retry_since") @db.Timestamptz(3)
 
   @@index([status, nextAttemptAt])
   @@map("outbox_events")

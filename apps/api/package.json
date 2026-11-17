@@ -10,7 +10,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "jest --config jest.config.mjs",
     "test:db": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.db.config.mjs --runInBand",
-    "build": "esbuild src/server.ts src/cli/create-first-admin.ts src/cli/backup.ts --bundle --platform=node --format=esm --target=node24 --sourcemap --outdir=dist --entry-names=[name] --external:express --external:helmet --external:express-rate-limit --external:pg --external:@prisma/* --external:zod",
+    "build": "esbuild src/server.ts src/cli/create-first-admin.ts src/cli/backup.ts src/cli/create-integration-client.ts --bundle --platform=node --format=esm --target=node24 --sourcemap --outdir=dist --entry-names=[name] --external:express --external:helmet --external:express-rate-limit --external:pg --external:@prisma/* --external:zod",
     "start": "node --enable-source-maps dist/server.js",
     "create-first-admin": "node --enable-source-maps dist/create-first-admin.js",
     "prisma:validate": "prisma validate",

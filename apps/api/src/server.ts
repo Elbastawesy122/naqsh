@@ -7,7 +7,8 @@ import { createLogger, errorFields } from './core/logger.js';
 import { createScheduler } from './core/scheduler/scheduler.js';
 import { createAuthModule } from './modules/auth/index.js';
 import { auditPinJob } from './modules/audit/index.js';
-import { buildModuleRoutes } from './modules/index.js';
+import { buildIntegrationApi, buildModuleRoutes } from './modules/index.js';
+import { outboxSenderJob, webhookTargetFrom } from './modules/notifications/index.js';
 import { retentionJob } from './modules/ops/index.js';
 import { reviewFlagJob } from './modules/requests/index.js';
 
@@ -23,6 +24,9 @@ const main = async () => {
   scheduler.register(reviewFlagJob({ db, logger, config }));
   scheduler.register(auditPinJob({ db, logger, config }));
   scheduler.register(retentionJob({ db, logger }));
+  // N1 outbox sender (§12.7). Idle until N8N_WEBHOOK_URL/SECRET/TOKEN are set (validated here).
+  if (!webhookTargetFrom(config)) logger.warn('outbox sender idle: N8N_WEBHOOK_URL not set');
+  scheduler.register(outboxSenderJob({ db, logger, config }));
   if (config.SCHEDULER_ENABLED) scheduler.start();
 
   const core = { db, config, logger, now: () => new Date() };
@@ -30,7 +34,10 @@ const main = async () => {
   if (!auth.deps.mailer.enabled) {
     logger.warn('auth email disabled: RESEND_API_KEY / MAIL_FROM not set (ND-21 fallback)');
   }
-  const app = createApp(core, { routes: buildModuleRoutes(core, auth.routes) });
+  const app = createApp(core, {
+    routes: buildModuleRoutes(core, auth.routes),
+    integrationRouter: buildIntegrationApi(core),
+  });
   const server = app.listen(config.PORT, () => {
     logger.info('API listening', { port: config.PORT, databaseRole: role.role });
   });

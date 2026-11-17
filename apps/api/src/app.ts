@@ -4,7 +4,7 @@
 //   handler → uniform error handler.
 // Deviation from the §16.1 order, on purpose: the rate limit runs before the session lookup so an
 // unauthenticated flood never reaches the database.
-import express, { type Express } from 'express';
+import express, { type Express, type RequestHandler } from 'express';
 
 import { correlationMiddleware } from './core/context.js';
 import { errorHandler, notFoundHandler } from './core/errors.js';
@@ -16,6 +16,12 @@ import { buildApiRouter, type CoreDeps, type RouteImplementation } from './core/
 export interface AppOptions {
   /** Endpoints implemented by modules (added by their phases). Core endpoints are always on. */
   readonly routes?: readonly RouteImplementation[];
+  /**
+   * The n8n integration API (N1, §12.6, ADR-N1-01), mounted at /integrations/v1 BEFORE the
+   * origin secret: n8n does not come through Vercel. It brings its own service-key auth, scope
+   * check, browser refusal and rate limit.
+   */
+  readonly integrationRouter?: RequestHandler;
 }
 
 export const createApp = (deps: CoreDeps, options: AppOptions = {}): Express => {
@@ -25,6 +31,7 @@ export const createApp = (deps: CoreDeps, options: AppOptions = {}): Express => 
 
   app.use(correlationMiddleware(deps.logger));
   app.use(securityHeaders());
+  if (options.integrationRouter) app.use('/integrations/v1', options.integrationRouter);
   app.use(requireOriginSecret(deps.config.ORIGIN_SECRET));
   app.use(
     generalRateLimit({

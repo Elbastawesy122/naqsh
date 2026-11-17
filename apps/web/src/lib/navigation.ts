@@ -97,7 +97,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     module: 'notifications',
     label: 'الإشعارات',
     href: '/notifications',
-    available: false,
+    available: true,
     phase: 'N1',
   },
   {

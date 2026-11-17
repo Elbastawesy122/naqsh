@@ -90,6 +90,31 @@ export const ConfigSchema = z.object({
   STORAGE_ACCESS_KEY_ID: z.string().min(1).optional(),
   STORAGE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   STORAGE_FORCE_PATH_STYLE: booleanFlag,
+
+  // --- N1 n8n integration (§12.6, §12.7, ADR-N1-01) ---
+  /** WF-01 production webhook URL. Without it the outbox sender stays idle (events wait PENDING). */
+  N8N_WEBHOOK_URL: z
+    .url()
+    .refine(
+      (value) => {
+        const url = new URL(value);
+        return (
+          url.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+        );
+      },
+      { message: 'N8N_WEBHOOK_URL must use https (http only for a local host)' },
+    )
+    .optional(),
+  /** HMAC-SHA256 key for `x-naqsh-signature` over `${timestamp}.${body}` (§12.6). */
+  N8N_WEBHOOK_SECRET: z
+    .string()
+    .min(32, 'N8N_WEBHOOK_SECRET must be at least 32 characters')
+    .optional(),
+  /** Value of `x-naqsh-webhook-token`, checked by WF-01's n8n Header Auth credential (ND-34). */
+  N8N_WEBHOOK_TOKEN: z
+    .string()
+    .min(32, 'N8N_WEBHOOK_TOKEN must be at least 32 characters')
+    .optional(),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;
