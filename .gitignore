@@ -45,3 +45,5 @@ next-env.d.ts
 playwright-report/
 test-results/
 .vercel/
+# API (B2): local file storage (STORAGE_DRIVER=filesystem)
+.storage/

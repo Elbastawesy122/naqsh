@@ -17,6 +17,7 @@ export { can, scopesFor, isStepUpPermission } from './auth/permissions.js';
 export {
   assertProjectInScope,
   inProjectScope,
+  projectsOfUser,
   resolveProjectScope,
   type ProjectScope,
 } from './auth/scope.js';
@@ -48,3 +49,9 @@ export type {
 } from './routes/registry.js';
 export { createLogger, type Logger } from './logger.js';
 export { loadConfig, type Config } from './config.js';
+export {
+  createStorage,
+  createFilesystemStorage,
+  type ObjectStorage,
+  type StorageConfig,
+} from './storage/index.js';
