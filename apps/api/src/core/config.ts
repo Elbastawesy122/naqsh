@@ -91,6 +91,10 @@ export const ConfigSchema = z.object({
   STORAGE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   STORAGE_FORCE_PATH_STYLE: booleanFlag,
 
+  // --- OD-7: daily backup inside the API service (no separate Railway cron service) ---
+  /** Spawns `backup.js run-if-due` every 15 min (needs pg_dump 18 and BACKUP_STORAGE_*). */
+  BACKUP_IN_PROCESS: booleanFlag,
+
   // --- N1 n8n integration (§12.6, §12.7, ADR-N1-01) ---
   /** WF-01 production webhook URL. Without it the outbox sender stays idle (events wait PENDING). */
   N8N_WEBHOOK_URL: z

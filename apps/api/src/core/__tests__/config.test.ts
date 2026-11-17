@@ -22,6 +22,7 @@ describe('loadConfig', () => {
       RATE_LIMIT_WINDOW_MS: 60_000,
       RATE_LIMIT_MAX: 300,
       SCHEDULER_ENABLED: false,
+      BACKUP_IN_PROCESS: false,
       APP_ORIGINS: ['https://naqsh.example', 'https://second.example'],
       AUTH_SECRET: AUTH,
       TOTP_ENCRYPTION_KEY: TOTP_KEY,
