@@ -335,6 +335,24 @@ for (const [label, who, path, button] of [
     return { ok, detail: `dialog ${JSON.stringify(frame)}; last action ${JSON.stringify(box)}` };
   });
 }
+// The attachments panel on request details (B2): a real upload through the browser, the web proxy
+// and the API into job-local storage, then the new row is listed.
+await check('attachment-upload', 'req', `/requests/${requestNo}`, async (page) => {
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  await page
+    .getByTestId('attachment-input')
+    .setInputFiles({ name: 'عرض-سعر-تجريبي.png', mimeType: 'image/png', buffer: png });
+  const row = page.getByTestId('attachment-row').first();
+  await row.waitFor({ timeout: 30_000 });
+  const failed = await page.getByTestId('attachment-error').count();
+  return {
+    ok: failed === 0,
+    detail: `rows ${String(await page.getByTestId('attachment-row').count())}`,
+  };
+});
 await browser.close();
 
 // ---------------------------------------------------------------------------------------------

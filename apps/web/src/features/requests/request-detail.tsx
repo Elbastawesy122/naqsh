@@ -25,6 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { AttachmentsPanel } from '@/features/attachments/attachments-panel';
 import { apiRequest } from '@/lib/api';
 import { usePermissions } from '@/lib/query/use-permissions';
 
@@ -52,7 +53,7 @@ type Action = 'cancel' | 'supersede';
 export function RequestDetail({ requestNo }: { requestNo: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { userId } = usePermissions();
+  const { userId, roles } = usePermissions();
   const request = useRequest(requestNo);
   const dialog = useDialogTarget<Action>();
 
@@ -208,8 +209,16 @@ export function RequestDetail({ requestNo }: { requestNo: string }) {
         </CardContent>
       </Card>
 
-      {/* Slots filled in I1: attachments panel (B2) and approval timeline (C1). */}
-      <div data-slot="request-attachments" />
+      {/* Attachments (B2), assembled ahead of I1 because it does not depend on C1. Shown to the
+          viewers the API allows (§8.3): the requester always; after submission the other
+          request readers except Admin (the API still answers 404 to anyone it refuses). */}
+      {mine ||
+      (r.status !== 'DRAFT' && roles.some((role) => role !== 'ADMIN' && role !== 'REQUESTER')) ? (
+        <div data-slot="request-attachments">
+          <AttachmentsPanel requestNo={r.requestNo} editable={editable} />
+        </div>
+      ) : null}
+      {/* Slot filled in I1: approval timeline and actions (C1). */}
       <div data-slot="request-approvals" />
 
       <ReasonDialog
