@@ -210,10 +210,10 @@ export function SuppliersPage() {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">الموردون</h1>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           <Input
             placeholder="بحث بالاسم أو الرقم"
-            className="w-56"
+            className="w-full sm:w-56"
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);

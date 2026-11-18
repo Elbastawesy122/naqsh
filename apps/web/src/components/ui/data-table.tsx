@@ -157,7 +157,7 @@ export function DataTable<Row>({
     : 1;
 
   return (
-    <div data-slot="data-table" className={cn('grid gap-3', className)}>
+    <div data-slot="data-table" className={cn('grid min-w-0 grid-cols-1 gap-3', className)}>
       <div className="rounded-md border">
         <Table aria-busy={isLoading}>
           <TableCaption className="sr-only">{caption}</TableCaption>
@@ -209,7 +209,7 @@ export function DataTable<Row>({
       {pagination && pagination.total > 0 && (
         <nav
           aria-label="التنقل بين الصفحات"
-          className="flex items-center justify-between gap-2 text-sm"
+          className="flex flex-wrap items-center justify-between gap-2 text-sm"
         >
           <span className="text-muted-foreground">
             صفحة <bdi>{pagination.page}</bdi> من <bdi>{totalPages}</bdi> ·{' '}

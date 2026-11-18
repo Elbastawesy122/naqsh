@@ -67,12 +67,19 @@ export function SettingsPage() {
         </bdi>
       ),
     },
-    { id: 'description', header: 'الوصف', cell: (setting) => setting.description },
+    {
+      id: 'description',
+      header: 'الوصف',
+      // Sentences wrap instead of forcing the table wider than the screen.
+      className: 'min-w-48 whitespace-normal',
+      cell: (setting) => setting.description,
+    },
     {
       id: 'value',
       header: 'القيمة',
+      className: 'min-w-32 max-w-72 whitespace-normal break-all',
       cell: (setting) => (
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-2">
           <bdi dir="ltr" className="font-mono text-xs">
             {show(setting.value)}
           </bdi>

@@ -29,7 +29,8 @@ export function SheetContent({
         data-slot="sheet-content"
         data-side={side}
         className={cn(
-          'fixed inset-y-0 z-50 flex h-full w-3/4 flex-col gap-4 bg-background shadow-lg sm:max-w-sm',
+          // overflow-y-auto: a long menu (e.g. an Admin's) scrolls inside the drawer on short phones.
+          'fixed inset-y-0 z-50 flex h-full w-3/4 flex-col gap-4 overflow-y-auto overscroll-contain bg-background pb-4 shadow-lg sm:max-w-sm',
           side === 'start' ? 'start-0 border-e' : 'end-0 border-s',
           className,
         )}

@@ -43,11 +43,17 @@ export function UserMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="gap-2" data-testid="user-menu-trigger">
-          <span className="grid size-7 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">
+        <Button
+          variant="ghost"
+          className="min-w-0 gap-2 px-2 sm:px-3"
+          aria-label={`قائمة المستخدم: ${fullName}`}
+          data-testid="user-menu-trigger"
+        >
+          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">
             {fullName.trim().charAt(0)}
           </span>
-          <span className="max-w-40 truncate">{fullName}</span>
+          {/* On phones only the initial shows; the full name is in the menu and the label. */}
+          <span className="hidden max-w-40 truncate sm:inline">{fullName}</span>
           <ChevronDownIcon className="opacity-60" />
         </Button>
       </DropdownMenuTrigger>
