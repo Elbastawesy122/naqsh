@@ -1,11 +1,11 @@
 # AI support foundation (AI1)
 
-| Item        | Value                                                                                           |
-| ----------- | ----------------------------------------------------------------------------------------------- |
-| Phase       | AI1 (Release 2). Dependencies N1, B2: met                                                       |
-| Spec        | §13.1–13.2, §15.2, §23.6 AI1; CFG-14, ND-16, ND-18                                              |
-| Status      | Implemented. **Every capability is off, and the release gate is closed in every deployment**    |
-| Live AI use | Not before I5: EX-13 (provider terms review) and EX-18 (monthly cost cap) are still outstanding |
+| Item        | Value                                                                                                                   |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Phase       | AI1 (Release 2). Dependencies N1, B2: met                                                                               |
+| Spec        | §13.1–13.2, §15.2, §23.6 AI1; CFG-14, ND-16, ND-18                                                                      |
+| Status      | Implemented. **Every capability is off, and the release gate is closed in every deployment**                            |
+| Live AI use | EX-13 and EX-18 approved 2026-11-18 (§4). Live once the provider key is installed in n8n and the release gate is opened |
 
 ## 1. What AI1 adds
 
@@ -59,3 +59,27 @@ the decision order, exact USD arithmetic and Riyadh day/month boundaries.
    (`create-integration-client --scopes ai:runs,ai:suggestions`) and store its key in n8n.
 5. `/admin/ai`: set the caps and the approved cost cap, then enable one capability at a time, once
    its AG phase has shipped.
+
+## 4. Provider and cost decisions (EX-13, EX-18 — approved by the owner 2026-11-18)
+
+| Decision               | Value                                                                                                                                                                                                                                                                                           |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provider (EX-13)       | Anthropic, model `claude-haiku-5-5` (Messages API, structured JSON output). Chosen over the Gemini free tier, whose inputs may be used for product improvement and read by human reviewers, which is unsuitable for confidential procurement data                                               |
+| Price used for the cap | $0.10 per million input tokens, $0.50 per million output tokens (prompts up to 100K tokens), in `AI_MODEL_PRICES`. The backend prices every run from the reported token counts (rounded up) and refuses any model not in that table                                                             |
+| Global cap (EX-18)     | **USD 5 per Riyadh calendar month across all capabilities** (`AI_GLOBAL_MONTHLY_CAP_USD=5`). Reaching it stops every capability (`GLOBAL_COST_CAP_REACHED`). Per-capability daily/monthly run caps and monthly USD caps apply as well. Recommended: set the same limit in the Anthropic console |
+| Key handling           | `ANTHROPIC_API_KEY` is read by `node n8n/deploy.mjs --ai` and stored only as the n8n credential "Naqsh Anthropic API" (header `x-api-key`). Never in the repository, the API service or logs                                                                                                    |
+
+## 5. Capabilities (AG1–AG4)
+
+| Capability | Workflow                     | Trigger                                                    | Sent to the model                                                                                          | Output                                                          | Who sees it                                                              |
+| ---------- | ---------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| AG-DOC     | WF-05 (every 10 min)         | QUOTATION attachments (PDF/PNG/JPEG) without an extraction | The quotation file only                                                                                    | Fields with confidence, missing fields (`DocExtractionPayload`) | The requester and the request's attachment viewers                       |
+| AG-REVIEW  | WF-06 (every 10 min)         | Active approval cycles without review notes                | The cycle snapshot (items, prices, supplier name, budget/quote answers), the extractions, the review flags | Neutral notes, never a verdict (`ReviewNotesPayload`)           | Approver/oversight roles who can read the request; **not the requester** |
+| AG-ASSIST  | WF-07 (webhook, synchronous) | A user's question at `/assistant`                          | Only that user's readable requests (status, steps, rejection reasons)                                      | An answer, returned and **not stored** (ND-16)                  | The asker                                                                |
+| AG-INSIGHT | WF-08 (every 6 h)            | The previous closed monthly report without a narrative     | The report's aggregate figures                                                                             | Arabic narrative + highlights (`InsightNarrativePayload`)       | Finance, Senior Management, CEO, Auditor                                 |
+
+Common rules: a run is reserved before the model is called (refused = nothing sent); output that
+fails the backend's schema isn't stored; the run keeps numbers only. A person can mark a suggestion
+useful or dismiss it: **this applies nothing** (`ai.suggestion_decided` audit). AI never approves,
+rejects, edits or cancels. Ready suggestions raise an in-app notification. (`ai.suggestion.ready`
+email via WF-01 is not used: WF-01 is unchanged.) Tests: `capabilities.db.test.ts`.

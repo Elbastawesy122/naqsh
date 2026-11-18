@@ -73,7 +73,7 @@ const startBody = {
   capability: 'DOC',
   workflow: 'ai-reference',
   prompt_version: 'doc-1',
-  model: 'test-model',
+  model: 'claude-haiku-5-5',
 };
 
 const enableDoc = async (caps: { daily: number; monthly: number; cost: string }) => {

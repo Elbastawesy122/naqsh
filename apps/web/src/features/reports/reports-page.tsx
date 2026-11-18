@@ -26,6 +26,14 @@ import { apiRequest } from '@/lib/api';
 import { REQUEST_STATUS_LABELS } from '@/lib/i18n/labels';
 import { createQueryKeys } from '@/lib/query/keys';
 import { usePermissions } from '@/lib/query/use-permissions';
+import { AiInsightPanel } from '@/features/ai-support/ai-panels';
+
+/** Label of the previous Riyadh calendar month, as the report periods use it. */
+const previousMonth = () => {
+  const local = new Date(Date.now() + 3 * 3_600_000);
+  const prev = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth() - 1, 1));
+  return `monthly-${String(prev.getUTCFullYear())}-${String(prev.getUTCMonth() + 1).padStart(2, '0')}`;
+};
 
 const reportKeys = createQueryKeys('reports');
 type Summary = z.output<typeof ReportSummaryResponse>;
@@ -129,6 +137,7 @@ export function ReportsPage() {
 
   return (
     <div className="grid gap-4">
+      <AiInsightPanel period={previousMonth()} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-bold">التقارير</h1>
         <form

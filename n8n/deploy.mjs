@@ -4,6 +4,8 @@
 //   node n8n/deploy.mjs                 create/update credentials and workflows (inactive)
 //   node n8n/deploy.mjs --activate      … and activate them
 //   node n8n/deploy.mjs --status        list the Naqsh workflows and their state
+//   node n8n/deploy.mjs --ai [--activate]  ONLY the AI workflows WF-05..08 and the Anthropic
+//                                          credential (from ANTHROPIC_API_KEY); WF-01..04 untouched
 //
 // Reads D:/naqsh/.env (or the process env):
 //   N8N_BASE_URL (default the owner's instance), N8N_API_KEY,
@@ -72,10 +74,13 @@ if (args.has('--status')) {
 }
 
 // 1. Credentials (Header Auth), by name.
+const AI_ONLY = args.has('--ai');
 const credentialSpecs = [
   [CREDENTIALS.webhookToken, 'x-naqsh-webhook-token', need('NAQSH_N8N_WEBHOOK_TOKEN')],
   [CREDENTIALS.naqshApi, 'Authorization', `Bearer ${need('NAQSH_N8N_INTEGRATION_KEY')}`],
   [CREDENTIALS.resend, 'Authorization', `Bearer ${need('RESEND_API_KEY')}`],
+  // EX-13 (approved 2026-11-18): the provider key lives in n8n only.
+  ...(AI_ONLY ? [[CREDENTIALS.anthropic, 'x-api-key', need('ANTHROPIC_API_KEY')]] : []),
 ];
 const existingCreds = await all('/credentials');
 const credentialIds = {};
@@ -139,7 +144,9 @@ const resolve = (value) => {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v)]));
   return value;
 };
-const order = [NAMES.wf04, NAMES.wf02, NAMES.wf03, NAMES.wf01];
+const order = AI_ONLY
+  ? [NAMES.wf05, NAMES.wf06, NAMES.wf07, NAMES.wf08]
+  : [NAMES.wf04, NAMES.wf02, NAMES.wf03, NAMES.wf01];
 const byName = Object.fromEntries(Object.values(WORKFLOWS).map((w) => [w.name, w]));
 for (const name of order) {
   const source = byName[name];

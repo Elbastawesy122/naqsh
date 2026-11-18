@@ -24,6 +24,8 @@ export const AiUnavailableReason = z.enum([
   'DAILY_RUN_CAP_REACHED',
   'MONTHLY_RUN_CAP_REACHED',
   'MONTHLY_COST_CAP_REACHED',
+  /** EX-18: the global monthly cap across all capabilities (AI_GLOBAL_MONTHLY_CAP_USD). */
+  'GLOBAL_COST_CAP_REACHED',
 ]);
 export type AiUnavailableReason = z.infer<typeof AiUnavailableReason>;
 
@@ -59,6 +61,12 @@ export const AiSettingDto = z.strictObject({
 });
 export const AiSettingsResponse = z.strictObject({
   items: z.array(AiSettingDto),
+  /** EX-18 global cap (deployment setting) and this month's spend across capabilities. */
+  global: z.strictObject({
+    monthlyCapUsd: UsdAmount,
+    costThisMonthUsd: UsdAmount,
+    reached: z.boolean(),
+  }),
   /** Whether this deployment has the AI release gate cleared (I5). */
   released: z.boolean(),
 });
@@ -163,11 +171,6 @@ export const DocExtractionPayload = z.strictObject({
   missing_fields: z.array(z.string().max(50)).max(20),
 });
 
-/** Output schema per capability. A capability without one can't store suggestions (AG phases add theirs). */
-export const AI_SUGGESTION_PAYLOADS: Partial<Record<z.infer<typeof AiCapability>, z.ZodType>> = {
-  DOC: DocExtractionPayload,
-};
-
 /** POST /integrations/v1/ai/suggestions (scope ai:suggestions). */
 export const RecordAiSuggestionRequest = z.strictObject({
   run_id: Uuid,
@@ -180,3 +183,111 @@ export const RecordAiSuggestionResponse = z.strictObject({
   suggestion_id: Uuid,
   status: AiSuggestionStatus,
 });
+
+// ------------------------------------------------------------------------------------------------
+// AG1–AG4 (EX-13 approved 2026-11-18: Anthropic, model claude-haiku-5-5; EX-18: $5/month global cap)
+// ------------------------------------------------------------------------------------------------
+
+/**
+ * Models a run may name, with their USD prices per million tokens (input, output) for prompts up to
+ * 100K tokens. The backend computes each run's cost from the reported token counts, so the cap
+ * never depends on a number the workflow sends. A model not listed here can't run.
+ */
+export const AI_MODEL_PRICES: Readonly<
+  Record<string, { inputPerMTok: string; outputPerMTok: string }>
+> = {
+  'claude-haiku-5-5': { inputPerMTok: '0.10', outputPerMTok: '0.50' },
+};
+
+/** AG-REVIEW (WF-06): neutral notes for the approvers; never a recommendation to approve/reject. */
+export const ReviewNotesPayload = z.strictObject({
+  summary: z.string().max(1000),
+  notes: z
+    .array(
+      z.strictObject({
+        kind: z.enum(['ITEM_DESCRIPTION', 'PRICE', 'QUOTATION', 'BUDGET', 'SUPPLIER', 'OTHER']),
+        severity: z.enum(['INFO', 'ATTENTION']),
+        text: z.string().max(500),
+        reference: z.string().max(100),
+      }),
+    )
+    .max(10),
+});
+
+/** AG-INSIGHT (WF-08): an Arabic narrative of a closed report period. */
+export const InsightNarrativePayload = z.strictObject({
+  narrative: z.string().max(2000),
+  highlights: z.array(z.string().max(300)).max(6),
+});
+
+/** Work lists for the n8n workflows (scope ai:runs). Empty when the capability is unavailable. */
+export const AiDocWorkResponse = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      attachment_id: Uuid,
+      request_no: z.string(),
+      media_type: z.enum(['application/pdf', 'image/png', 'image/jpeg']),
+    }),
+  ),
+});
+export const AiAttachmentContentResponse = z.strictObject({
+  attachment_id: Uuid,
+  media_type: z.enum(['application/pdf', 'image/png', 'image/jpeg']),
+  data_base64: z.string(),
+});
+export const AiReviewWorkResponse = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      request_no: z.string(),
+      cycle_id: Uuid,
+      context: z.record(z.string(), z.unknown()),
+    }),
+  ),
+});
+export const AiInsightWorkResponse = z.strictObject({
+  items: z.array(
+    z.strictObject({ period: z.string(), context: z.record(z.string(), z.unknown()) }),
+  ),
+});
+
+// Session API: suggestions and the assistant.
+export const AiSuggestionDto = z.strictObject({
+  id: Uuid,
+  capability: AiCapability,
+  subjectType: z.string(),
+  subjectId: z.string(),
+  promptVersion: z.string(),
+  payload: z.unknown(),
+  status: AiSuggestionStatus,
+  decidedBy: Uuid.nullable(),
+  decidedAt: IsoDateTime.nullable(),
+  createdAt: IsoDateTime,
+});
+export const AiSuggestionListQuery = z.strictObject({
+  subjectType: z.enum(['attachment', 'purchase_request', 'report']),
+  subjectId: z.string().min(1).max(100),
+});
+export const AiSuggestionListResponse = z.strictObject({ items: z.array(AiSuggestionDto) });
+/** A person's decision on a suggestion. Accepting applies nothing: it records that it was useful. */
+export const DecideAiSuggestionRequest = z.strictObject({
+  decision: z.enum(['ACCEPTED', 'DISMISSED']),
+});
+/** AG-ASSIST (WF-07): a question about the caller's own requests. Nothing is stored (ND-16). */
+export const AssistantAskRequest = z.strictObject({ question: z.string().trim().min(3).max(1000) });
+export const AssistantAskResponse = z.strictObject({ answer: z.string(), runId: Uuid });
+/** n8n WF-07's synchronous reply to the backend. */
+export const AssistantWebhookReply = z.strictObject({
+  answer: z.string().max(4000),
+  input_tokens: z.number().int().min(0),
+  output_tokens: z.number().int().min(0),
+});
+
+/**
+ * Output schema per capability. ASSIST has none: its answers are returned to the asker and never
+ * stored (ND-16). Output that doesn't match is not stored.
+ */
+export const AI_SUGGESTION_PAYLOADS: Partial<Record<z.infer<typeof AiCapability>, z.ZodType>> = {
+  DOC: DocExtractionPayload,
+  REVIEW: ReviewNotesPayload,
+  INSIGHT: InsightNarrativePayload,
+};
