@@ -47,3 +47,14 @@ export function formatDate(iso: string, style: DateStyle = 'datetime'): string |
   if (Number.isNaN(time)) return undefined;
   return (style === 'date' ? dateFormat : dateTimeFormat).format(time);
 }
+
+/**
+ * JSON for reading (settings values): one space after each `,` and `:` between tokens, so long
+ * lists and objects wrap at element boundaries instead of mid-number. JSON.stringify escapes
+ * newlines inside strings, so every real newline it emits comes from the indentation.
+ */
+export function formatJsonForReading(value: unknown): string {
+  // The lib typing says `string`, but JSON.stringify returns undefined for `undefined`.
+  const json = JSON.stringify(value, null, 1) as string | undefined;
+  return (json ?? String(value)).replace(/\n\s*/g, ' ');
+}

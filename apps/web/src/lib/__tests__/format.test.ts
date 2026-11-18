@@ -1,4 +1,4 @@
-import { formatDate, formatMoney } from '../format';
+import { formatDate, formatJsonForReading, formatMoney } from '../format';
 
 // Strip bidi control marks that ICU may insert, to compare the visible text.
 const visible = (text: string | undefined) => text?.replace(/[‎‏؜]/g, '');
@@ -38,5 +38,23 @@ describe('formatDate (Arabic, Gregorian, Asia/Riyadh, Latin digits)', () => {
 
   it('returns undefined for invalid input', () => {
     expect(formatDate('not a date')).toBeUndefined();
+  });
+});
+
+describe('formatJsonForReading (settings values wrap between tokens)', () => {
+  it.each([
+    [[24, 48, 72], '[ 24, 48, 72 ]'],
+    [{ a: 1, b: 'x y' }, '{ "a": 1, "b": "x y" }'],
+    [5, '5'],
+    ['text', '"text"'],
+    [true, 'true'],
+    [null, 'null'],
+    [[], '[]'],
+  ])('%j -> %s', (input, expected) => {
+    expect(formatJsonForReading(input)).toBe(expected);
+  });
+
+  it('keeps newlines inside strings escaped (no spaces injected into the value)', () => {
+    expect(formatJsonForReading(['a\nb'])).toBe(String.raw`[ "a\nb" ]`);
   });
 });
