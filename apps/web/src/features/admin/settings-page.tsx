@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { apiRequest } from '@/lib/api';
+import { formatJsonForReading } from '@/lib/format';
 import { applyApiError } from '@/lib/forms/server-errors';
 import { useZodForm } from '@/lib/forms/use-zod-form';
 
@@ -47,6 +48,7 @@ const Setting = z.object({
 type Setting = z.output<typeof Setting>;
 const SettingsResponse = z.object({ items: z.array(Setting) });
 
+/** Compact JSON for the edit field (round-trips through JSON.parse). */
 const show = (value: unknown) => JSON.stringify(value);
 
 export function SettingsPage() {
@@ -77,11 +79,13 @@ export function SettingsPage() {
     {
       id: 'value',
       header: 'القيمة',
-      className: 'min-w-32 max-w-72 whitespace-normal break-all',
+      // Wrap at the spaces showForReading adds; break inside a token only when one alone is
+      // wider than the column (a long string value), never mid-number in a normal list.
+      className: 'min-w-32 max-w-72 whitespace-normal',
       cell: (setting) => (
         <span className="flex flex-wrap items-center gap-2">
-          <bdi dir="ltr" className="font-mono text-xs">
-            {show(setting.value)}
+          <bdi dir="ltr" className="min-w-0 font-mono text-xs [overflow-wrap:anywhere]">
+            {formatJsonForReading(setting.value)}
           </bdi>
           {setting.isDefault ? <Badge variant="outline">افتراضي</Badge> : null}
         </span>
@@ -182,10 +186,16 @@ function EditSetting({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            تعديل <bdi dir="ltr">{setting.key}</bdi>
+            تعديل{' '}
+            <bdi dir="ltr" className="[overflow-wrap:anywhere]">
+              {setting.key}
+            </bdi>
           </DialogTitle>
           <DialogDescription>
-            {setting.description} — الافتراضي: <bdi dir="ltr">{show(setting.defaultValue)}</bdi>
+            {setting.description} — الافتراضي:{' '}
+            <bdi dir="ltr" className="[overflow-wrap:anywhere]">
+              {formatJsonForReading(setting.defaultValue)}
+            </bdi>
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
