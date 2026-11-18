@@ -11,7 +11,17 @@ import { CheckIcon, ChevronDownIcon } from './icons';
 
 export const Select = SelectPrimitive.Root;
 export const SelectGroup = SelectPrimitive.Group;
-export const SelectValue = SelectPrimitive.Value;
+// data-slot lets the trigger clamp a long selected value to one line (it was missing, so long
+// supplier/project names overflowed the trigger on phones and tablets).
+export function SelectValue({ className, ...props }: ComponentProps<typeof SelectPrimitive.Value>) {
+  return (
+    <SelectPrimitive.Value
+      data-slot="select-value"
+      className={cn('min-w-0 truncate text-start', className)}
+      {...props}
+    />
+  );
+}
 
 export function SelectTrigger({
   className,
