@@ -19,7 +19,7 @@
 | Restore entry command         | `backup.js record-restore`                      | Audit `system.restored` with executor (must be an Admin), time, backup and result, plus the audit export reference.                                                                        |
 | Retention identification      | job `ops.retention-identification` (daily)      | Closed requests (APPROVED, CANCELLED) older than CFG-12.record_retention_years (new setting, default 3, §20.3) become PENDING `retention_reviews` rows. Idempotent; records are untouched. |
 | Disposal disabled             | `modules/ops/retention.service.ts`              | No disposal code path. `DISPOSAL_ENABLED` is a constant `false`; `assertDisposalDisabled()` always throws. Enabling it needs EX-11 and a reviewed code change.                             |
-| Backup before each migration  | **Deployment step**                             | No deploy workflow exists yet (CI only). The production deploy (Deployment phase) must run `backup.js run` and `verify` before `prisma migrate deploy` (§18.2).                            |
+| Backup before each migration  | **Deployment step**                             | `release.js` runs `backup.js pre-migration` (dump + SHA-256 verify) before `prisma migrate deploy` (§18.2). Production 2026-11-18: verified dump, then 0006 applied.                       |
 | Review screen                 | **Blocked: OD-6**                               | F1 deferred the retention-review endpoints until the owner decides who reviews and approves (docs/domain-contracts.md §4 item 4).                                                          |
 
 ## 2. Acceptance criteria (§23.6 D3)
@@ -44,4 +44,4 @@
 
 ## 4. Deployment notes
 
-The backup runs as a **Railway cron service** built like the API (same repository build) with the PostgreSQL 18 client installed, start command `node apps/api/dist/backup.js run`, schedule `0 23 * * *` (02:00 Riyadh, CFG-12). Creating that service is a billable Railway resource and needs the owner's approval (tracker OD-7). Variables: `DATABASE_URL` (app role), `BACKUP_DATABASE_URL` (a role able to read every table), `BACKUP_STORAGE_*` for the `backups` bucket and `STORAGE_*` for the `files` bucket (`.env.example`).
+**Superseded by OD-7 (resolved 2026-11-17):** there is no separate cron service. With `BACKUP_IN_PROCESS=true` the API service runs `backup.js run-if-due` every 15 minutes, which takes the daily dump once per Riyadh day ($0 extra; `docs/deployment.md` §3). Production log on 2026-11-18 shows the check answering "Backup already done today". Restore drills never touch production: the real dump → checksum → restore round trip runs in CI on a disposable PostgreSQL in every PR. Variables: `DATABASE_URL` (app role), `BACKUP_DATABASE_URL` (a role able to read every table), `BACKUP_STORAGE_*` for the `backups` bucket and `STORAGE_*` for the `files` bucket (`.env.example`).
