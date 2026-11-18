@@ -82,8 +82,10 @@ model User {
   attachmentsUploaded Attachment[] @relation("AttachmentUploadedBy")
   attachmentsVoided   Attachment[] @relation("AttachmentVoidedBy")
 
-  auditLogs        AuditLog[]
-  retentionReviews RetentionReview[]
+  auditLogs                 AuditLog[]
+  retentionReviews          RetentionReview[] @relation("RetentionReviewedBy")
+  retentionLegalHoldsSet    RetentionReview[] @relation("RetentionLegalHoldSetBy")
+  retentionDisposalsDecided RetentionReview[] @relation("RetentionDisposalDecidedBy")
 
   notifications         Notification[]
   workflowFailuresAcked WorkflowFailure[]

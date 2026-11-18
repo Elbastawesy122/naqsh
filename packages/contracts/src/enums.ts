@@ -17,7 +17,7 @@ export const ENUMS = {
   ),
   UserStatus: values('INVITED', 'ACTIVE', 'DISABLED'),
   OneTimeTokenPurpose: values('INVITE', 'RESET', 'EMAIL_OTP', 'ASSISTANT', 'UPLOAD'),
-  AdminRequestType: values('ROLE_GRANT', 'PROJECT_REACTIVATION'),
+  AdminRequestType: values('ROLE_GRANT', 'PROJECT_REACTIVATION', 'ROLE_REVOCATION'),
   AdminRequestStatus: values('PENDING', 'APPROVED', 'REJECTED'),
   OutboxStatus: values('PENDING', 'RETRYING', 'DISPATCHED', 'DEAD', 'EXPIRED'),
   ProjectStatus: values('ACTIVE', 'ARCHIVED'),
@@ -46,6 +46,8 @@ export const ENUMS = {
   AttachmentStatus: values('ACTIVE', 'VOIDED', 'REPLACED'),
   AuditActorType: values('PRINCIPAL', 'DELEGATE', 'SYSTEM', 'INTEGRATION'),
   RetentionReviewStatus: values('PENDING', 'REVIEWED'),
+  /** OD-6: Senior Management's decision on disposing a reviewed record (execution waits for EX-11). */
+  DisposalDecision: values('APPROVED', 'REJECTED'),
   DeliveryChannel: values('EMAIL'),
   DeliveryStatus: values('CLAIMED', 'SENT', 'FAILED'),
   LegacyFlag: values(
@@ -65,6 +67,8 @@ export const Role = z.enum(ENUMS.Role);
 export type Role = z.infer<typeof Role>;
 export const UserStatus = z.enum(ENUMS.UserStatus);
 export const AdminRequestType = z.enum(ENUMS.AdminRequestType);
+export const DisposalDecision = z.enum(ENUMS.DisposalDecision);
+export const RetentionReviewStatus = z.enum(ENUMS.RetentionReviewStatus);
 export const AdminRequestStatus = z.enum(ENUMS.AdminRequestStatus);
 export const ProjectStatus = z.enum(ENUMS.ProjectStatus);
 export const SupplierStatus = z.enum(ENUMS.SupplierStatus);

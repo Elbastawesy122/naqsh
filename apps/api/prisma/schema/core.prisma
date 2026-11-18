@@ -3,6 +3,7 @@
 enum AdminRequestType {
   ROLE_GRANT
   PROJECT_REACTIVATION
+  ROLE_REVOCATION
 
   @@map("admin_request_type")
 }

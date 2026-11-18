@@ -100,6 +100,7 @@ Every endpoint has an owner phase and an access rule. Permission checks are laye
 | POST | `/api/delegations/{delegationId}/approve` | C2 | delegations | `delegations.approve` | yes |  | `DelegationDto` | Approve (not the delegate); notifies parties |
 | POST | `/api/delegations/{delegationId}/reject` | C2 | delegations | `delegations.approve` | yes | `RejectDelegationRequest` | `DelegationDto` | Reject with a reason |
 | POST | `/api/delegations/{delegationId}/end` | C2 | delegations | `delegations.end_early` | yes | `EndDelegationRequest` | `DelegationDto` | End early with a reason (D-20) |
+| GET | `/api/delegations/{delegationId}/document` | C2 | delegations | `delegations.read` |  |  |  | The signed delegation document (parties, SM, Auditor; audited) |
 | GET | `/api/audit-logs` | D1 | audit | `audit.read` |  | `AuditQuery` | `AuditLogPage` | Query the audit log |
 | POST | `/api/audit-logs/verify` | D1 | audit | `audit.verify` |  |  | `AuditVerifyResponse` | Verify the hash chain |
 | POST | `/api/audit-logs/export` | D1 | audit | `audit.export` | yes | `AuditExportRequest` | `AuditExportResponse` | Protected CSV export with manifest (D-37) |
@@ -120,6 +121,10 @@ Every endpoint has an owner phase and an access rule. Permission checks are laye
 | GET | `/integrations/v1/reports/{period}` | N2 | notifications | n8n key, scope `reports:read` |  |  | `PeriodReportResponse` | Period report figures for WF-02 |
 | GET | `/integrations/v1/exceptions` | N2 | notifications | n8n key, scope `exceptions:read` |  |  | `ExceptionsResponse` | Open exceptions for WF-03 |
 | POST | `/integrations/v1/failures` | N2 | notifications | n8n key, scope `failures:write` |  | `WorkflowFailureRequest` | `WorkflowFailureResponse` | Record a workflow failure from WF-04 |
+| GET | `/api/retention-reviews` | D3 | ops | `retention.read` |  |  | `RetentionReviewListResponse` | Records due for disposal with review, hold and disposal-decision state |
+| POST | `/api/retention-reviews/{reviewId}/review` | D3 | ops | `retention.review` | yes | `ReviewRetentionRequest` | `RetentionReviewDto` | Auditor marks an eligible record reviewed (audited) |
+| POST | `/api/retention-reviews/{reviewId}/legal-hold` | D3 | ops | `retention.review` | yes | `SetLegalHoldRequest` | `RetentionReviewDto` | Auditor places or lifts a legal hold with a reason (audited) |
+| POST | `/api/retention-reviews/{reviewId}/disposal-decision` | D3 | ops | `retention.decide_disposal` | yes | `DisposalDecisionRequest` | `RetentionReviewDto` | Senior Management approves or rejects disposal (refused while on hold) |
 | GET | `/api/ai/settings` | AI1 | ai-support | `ai.manage_capabilities` |  |  | `AiSettingsResponse` | AI capability switches, caps and usage |
 | PATCH | `/api/ai/settings/{capability}` | AI1 | ai-support | `ai.manage_capabilities` | yes | `UpdateAiSettingRequest` | `AiSettingDto` | Change an AI capability switch or cap (audited) |
 | POST | `/api/ai/assistant/token` | AI1 | ai-support | any signed-in user |  |  | `AssistantTokenResponse` | Short-lived read-only assistant token (403 while ASSIST is unavailable) |
@@ -128,7 +133,7 @@ Every endpoint has an owner phase and an access rule. Permission checks are laye
 | POST | `/integrations/v1/ai/runs/{runId}/result` | AI1 | ai-support | n8n key, scope `ai:runs` |  | `FinishAiRunRequest` |  | Record a run outcome (numbers only, no text) |
 | POST | `/integrations/v1/ai/suggestions` | AI1 | ai-support | n8n key, scope `ai:suggestions` |  | `RecordAiSuggestionRequest` | `RecordAiSuggestionResponse` | Store a schema-valid suggestion (invalid output is not stored) |
 
-Total: 106 endpoints. AI endpoints are added in AI1.
+Total: 111 endpoints. AI endpoints are added in AI1.
 
 ## Permission catalog (eight roles, §4.2, §8.2)
 
@@ -171,6 +176,9 @@ Roles: `REQUESTER`, `PROJECT_MANAGER`, `FINANCE_MANAGER`, `CEO`, `DEPUTY_CEO`, `
 | `legacy.add_review_notes` | AUDITOR (all) |  |  | §8.2 historical data review notes |  |
 | `integration.manage` | ADMIN (all) |  |  | §8.2 integration screen and resending failed events |  |
 | `settings.manage` | ADMIN (all) | yes |  | §16.3 change configurable values (CFG-xx) |  |
+| `retention.read` | AUDITOR (all), SENIOR_MANAGEMENT (all) |  |  | §20.3 records due for disposal (OD-6) |  |
+| `retention.review` | AUDITOR (all) | yes |  | §20.3 review eligible records and place or lift a legal hold (OD-6: Auditor) |  |
+| `retention.decide_disposal` | SENIOR_MANAGEMENT (all) | yes |  | §20.3 approve or reject disposal (OD-6: Senior Management); not while on legal hold | Reviewed by the Auditor and not on legal hold; execution waits for EX-11 |
 | `ai.manage_capabilities` | ADMIN (all) | yes |  | §8.2 AI capability switches (endpoints arrive in AI1) |  |
 
 ## Attachment visibility (§8.3)

@@ -41,8 +41,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     module: 'approvals',
     label: 'الموافقات',
     href: '/approvals',
-    anyOf: ['approvals.decide_pm', 'approvals.decide_finance', 'approvals.decide_ceo'],
-    available: false,
+    // DEPUTY_CEO and other delegates decide through an effective delegation, not a role.
+    anyOf: [
+      'approvals.decide_pm',
+      'approvals.decide_finance',
+      'approvals.decide_ceo',
+      'delegations.read',
+    ],
+    available: true,
     phase: 'C1',
   },
   {
@@ -50,7 +56,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'التفويضات',
     href: '/delegations',
     anyOf: ['delegations.read', 'delegations.request'],
-    available: false,
+    available: true,
     phase: 'C2',
   },
   {
@@ -92,6 +98,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     anyOf: ['legacy.read'],
     available: true,
     phase: 'D2',
+  },
+  {
+    module: 'ops',
+    label: 'المستحق للإتلاف',
+    href: '/retention',
+    anyOf: ['retention.read'],
+    available: true,
+    phase: 'D3',
   },
   {
     module: 'notifications',

@@ -163,7 +163,14 @@ describe('permission catalog (§4, §8.2)', () => {
 
   it('AUDITOR is read-only except the protected export and review notes (§8.2)', () => {
     const auditor = permissionsOf(['AUDITOR']);
-    const allowedNonRead = ['audit.verify', 'audit.export', 'legacy.add_review_notes'];
+    // OD-6 (approved 2026-11-18): the Auditor reviews records due for disposal and sets legal holds;
+    // neither changes a business record.
+    const allowedNonRead = [
+      'audit.verify',
+      'audit.export',
+      'legacy.add_review_notes',
+      'retention.review',
+    ];
     for (const name of auditor) {
       expect(name.endsWith('.read') || allowedNonRead.includes(name)).toBe(true);
     }

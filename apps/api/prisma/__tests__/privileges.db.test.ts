@@ -152,6 +152,7 @@ describe('clean database: DELETE privileges of the app role', () => {
       '0004_pg_trgm',
       '0005_outbox_retry_since',
       '0006_ai_support',
+      '0007_approvals_governance',
     ]);
     expect(noDrift(database.url).status).toBe(0);
   });
@@ -313,6 +314,7 @@ describe('existing database: 0002 applied after 0001', () => {
       '0004_pg_trgm',
       '0005_outbox_retry_since',
       '0006_ai_support',
+      '0007_approvals_governance',
     ]);
     for (const table of PROTECTED) expect(await privilege(client, table, 'DELETE')).toBe(false);
     expect(await privilege(client, 'purchase_request_items', 'DELETE')).toBe(true);

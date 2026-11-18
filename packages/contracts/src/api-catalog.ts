@@ -9,7 +9,25 @@ import type { IntegrationScope } from './integration.js';
 import type { Permission } from './permissions.js';
 
 export type Phase =
-  'F2' | 'F3' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' | 'D1' | 'D2' | 'E2' | 'N1' | 'N2' | 'AI1';
+  | 'F2'
+  | 'F3'
+  | 'A1'
+  | 'A2'
+  | 'B1'
+  | 'B2'
+  | 'C1'
+  | 'C2'
+  | 'D1'
+  | 'D2'
+  | 'D3'
+  | 'E2'
+  | 'N1'
+  | 'N2'
+  | 'AI1'
+  | 'AG1'
+  | 'AG2'
+  | 'AG3'
+  | 'AG4';
 
 export type Access =
   /** No session (rate-limited, uniform responses where §14.2 requires them). */
@@ -810,6 +828,23 @@ export const API_CATALOG: readonly Endpoint[] = [
     request: 'EndDelegationRequest',
     response: 'DelegationDto',
   },
+  {
+    method: 'GET',
+    path: '/api/delegations/{delegationId}/document',
+    owner: 'C2',
+    module: 'delegations',
+    access: p('delegations.read'),
+    summary: 'The signed delegation document (parties, SM, Auditor; audited)',
+  },
+  {
+    method: 'GET',
+    path: '/api/delegations/candidates',
+    owner: 'C2',
+    module: 'delegations',
+    access: p('delegations.request'),
+    summary: 'Active users who can be named as delegate (or delegator, for an Admin)',
+    response: 'LookupResponse',
+  },
 
   // Audit (D1)
   {
@@ -1003,6 +1038,47 @@ export const API_CATALOG: readonly Endpoint[] = [
     summary: 'Record a workflow failure from WF-04',
     request: 'WorkflowFailureRequest',
     response: 'WorkflowFailureResponse',
+  },
+
+  // Retention review and legal hold (OD-6). Disposal execution has no endpoint (EX-11).
+  {
+    method: 'GET',
+    path: '/api/retention-reviews',
+    owner: 'D3',
+    module: 'ops',
+    access: p('retention.read'),
+    summary: 'Records due for disposal with review, hold and disposal-decision state',
+    response: 'RetentionReviewListResponse',
+  },
+  {
+    method: 'POST',
+    path: '/api/retention-reviews/{reviewId}/review',
+    owner: 'D3',
+    module: 'ops',
+    access: p('retention.review'),
+    summary: 'Auditor marks an eligible record reviewed (audited)',
+    request: 'ReviewRetentionRequest',
+    response: 'RetentionReviewDto',
+  },
+  {
+    method: 'POST',
+    path: '/api/retention-reviews/{reviewId}/legal-hold',
+    owner: 'D3',
+    module: 'ops',
+    access: p('retention.review'),
+    summary: 'Auditor places or lifts a legal hold with a reason (audited)',
+    request: 'SetLegalHoldRequest',
+    response: 'RetentionReviewDto',
+  },
+  {
+    method: 'POST',
+    path: '/api/retention-reviews/{reviewId}/disposal-decision',
+    owner: 'D3',
+    module: 'ops',
+    access: p('retention.decide_disposal'),
+    summary: 'Senior Management approves or rejects disposal (refused while on hold)',
+    request: 'DisposalDecisionRequest',
+    response: 'RetentionReviewDto',
   },
 
   // AI support (AI1, §13.2). The backend never calls a model and these never change business data:

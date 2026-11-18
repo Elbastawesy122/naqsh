@@ -40,6 +40,10 @@ const describe = (request: AdminRequest) => {
     const role = request.payload['role'] as Role | undefined;
     return `منح دور ${role ? ROLE_LABELS[role] : ''} لـ ${request.beneficiaryName ?? '—'}`;
   }
+  if (request.type === 'ROLE_REVOCATION') {
+    const role = request.payload['role'] as Role | undefined;
+    return `سحب دور ${role ? ROLE_LABELS[role] : ''} من ${request.beneficiaryName ?? '—'}`;
+  }
   return 'إعادة تفعيل مشروع';
 };
 
