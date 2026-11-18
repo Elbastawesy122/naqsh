@@ -111,6 +111,45 @@ for (const [i, title] of titles.entries()) {
     }),
   );
 }
+// D2 historical data (synthetic rows from legacy-fixture.sql, applied by the workflow). Checks the
+// read-only API behind the screens end to end through the web proxy: access, the duplicate filter,
+// an Auditor review note, the EX-12 evidence gate, and that other roles cannot add notes.
+const expectStatus = (label, r, status) => {
+  if (r.status !== status) {
+    throw new Error(`${label}: expected HTTP ${String(status)}, got ${String(r.status)}`);
+  }
+};
+const legacyAll = await s.aud.call('GET', '/api/legacy/requests');
+if (legacyAll.total !== 4 || legacyAll.batch?.rowCount !== 4) {
+  throw new Error(`legacy fixture missing: total ${String(legacyAll.total)}`);
+}
+const dupes = await s.fm.call('GET', '/api/legacy/requests?flag=DUPLICATE_CANDIDATE');
+if (dupes.items.length !== 2) throw new Error('legacy duplicate filter: expected the pair');
+const legacyId = dupes.items[0].id;
+expectStatus('legacy read by requester', await s.req.request('GET', '/api/legacy/requests'), 403);
+expectStatus(
+  'legacy note by finance manager',
+  await s.fm.request('POST', `/api/legacy/requests/${legacyId}/notes`, { note: 'x' }),
+  403,
+);
+expectStatus(
+  'legacy evidence before EX-12',
+  await s.aud.request('POST', `/api/legacy/requests/${legacyId}/notes`, {
+    note: 'مع مقتطف',
+    excerpt: 'نص',
+  }),
+  422,
+);
+await s.aud.call('POST', `/api/legacy/requests/${legacyId}/notes`, {
+  note: 'مطابقة مع السطر المقابل: نفس المورد بكتابة مختلفة ونفس المبلغ. يُرجّح أنه تكرار.',
+  verificationStatus: 'REVIEWED',
+});
+const legacyDetail = await s.sm.call('GET', `/api/legacy/requests/${legacyId}`);
+if (legacyDetail.notes.length !== 1 || legacyDetail.evidenceEnabled !== false) {
+  throw new Error('legacy detail: expected one note and evidence disabled');
+}
+log('seed: legacy checks passed');
+
 log('seed: data ready', {
   projects: projects.length,
   suppliers: suppliers.length,
@@ -140,6 +179,8 @@ const PAGES = [
   ['review-flags', '/review-flags', 'fm'],
   ['reports', '/reports', 'sm'],
   ['audit', '/audit', 'aud'],
+  ['legacy', '/legacy', 'aud'],
+  ['legacy-detail', `/legacy/${legacyId}`, 'aud'],
   ['admin', '/admin', 'admin'],
   ['admin-users', '/admin/users', 'admin'],
   ['admin-departments', '/admin/departments', 'admin'],

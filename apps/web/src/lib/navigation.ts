@@ -90,7 +90,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'البيانات التاريخية',
     href: '/legacy',
     anyOf: ['legacy.read'],
-    available: false,
+    available: true,
     phase: 'D2',
   },
   {
