@@ -108,6 +108,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     phase: 'D3',
   },
   {
+    module: 'ai-support',
+    label: 'المساعد',
+    href: '/assistant',
+    available: true,
+    phase: 'AG3',
+  },
+  {
     module: 'notifications',
     label: 'الإشعارات',
     href: '/notifications',

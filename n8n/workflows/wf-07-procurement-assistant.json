@@ -1,0 +1,220 @@
+{
+  "name": "Naqsh WF-07 Procurement Assistant",
+  "nodes": [
+    {
+      "id": "b7d0b0a1-0701-4000-8000-000000000007",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "naqsh-assistant",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "naqsh-assistant",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "@credential:Naqsh WF-01 Webhook Token",
+          "name": "Naqsh WF-01 Webhook Token"
+        }
+      }
+    },
+    {
+      "id": "b7d0b0a1-0702-4000-8000-000000000007",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "naqsh_api_base",
+              "type": "string",
+              "value": "@config:NAQSH_API_BASE"
+            },
+            {
+              "id": "c2",
+              "name": "mail_from",
+              "type": "string",
+              "value": "@config:MAIL_FROM"
+            },
+            {
+              "id": "c3",
+              "name": "mail_allowlist",
+              "type": "string",
+              "value": "@config:MAIL_ALLOWLIST"
+            },
+            {
+              "id": "c4",
+              "name": "parse_mode",
+              "type": "string",
+              "value": "text"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b7d0b0a1-0703-4000-8000-000000000007",
+      "name": "Build request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// WF-07 \"Build assistant request\" (n8n Code node, Run Once for All Items). Plain JS, no require().\n// Input: the backend's signed webhook { run_id, question, context }. The context holds only what the\n// asking user may read (built by the backend under that user's permissions). Read-only: the\n// assistant answers; it can't change anything. Nothing here is stored (ND-16).\nconst body = ($('Webhook').first().json || {}).body || {};\nif (typeof body.question !== 'string' || body.question.length > 1000)\n  throw new Error('Invalid question');\nreturn [\n  {\n    json: {\n      anthropic_body: {\n        model: 'claude-haiku-5-5',\n        max_tokens: 1200,\n        output_config: { effort: 'low' },\n        system:\n          \"You are the Naqsh procurement assistant. Answer in Arabic, briefly, using ONLY the JSON context of the user's \" +\n          'requests and the approval rules given. If the answer is not in the context, say you do not know and suggest ' +\n          'opening the request in Naqsh. You cannot approve, reject, edit or cancel anything; never claim you did. ' +\n          'Mention request numbers exactly as written.',\n        messages: [\n          {\n            role: 'user',\n            content: `السياق (JSON): ${JSON.stringify(body.context)}\\n\\nالسؤال: ${body.question}`,\n          },\n        ],\n      },\n    },\n  },\n];\n"
+      }
+    },
+    {
+      "id": "b7d0b0a1-0704-4000-8000-000000000007",
+      "name": "Call Claude",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.anthropic_body) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "@credential:Naqsh Anthropic API",
+          "name": "Naqsh Anthropic API"
+        }
+      }
+    },
+    {
+      "id": "b7d0b0a1-0705-4000-8000-000000000007",
+      "name": "Parse reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// AI workflows \"Parse model reply\" (n8n Code node, Run Once for Each Item). Plain JS, no require().\n// Input: the Anthropic Messages API reply (or an HTTP error item, the node continues on error).\n// Output: { ok, payload | text, input_tokens, output_tokens, error_code }.\n// - stop_reason \"refusal\" or \"max_tokens\" → not ok (nothing is recorded as a suggestion);\n// - the JSON answer is the `text` content block (structured output); thinking blocks are skipped;\n// - usage comes from the reply so the backend can price the run (it never trusts a cost from here).\nconst reply = $input.item.json || {};\nconst usage = reply.usage || {};\nconst base = {\n  input_tokens: Number(usage.input_tokens || 0),\n  output_tokens: Number(usage.output_tokens || 0),\n};\nif (!Array.isArray(reply.content)) {\n  return { json: { ...base, ok: false, error_code: 'provider_error' } };\n}\nif (reply.stop_reason === 'refusal') return { json: { ...base, ok: false, error_code: 'refusal' } };\nif (reply.stop_reason === 'max_tokens')\n  return { json: { ...base, ok: false, error_code: 'max_tokens' } };\nconst text = reply.content\n  .filter((block) => block && block.type === 'text')\n  .map((block) => block.text)\n  .join('');\nconst mode = $('Config').first().json.parse_mode;\nif (mode === 'text') return { json: { ...base, ok: text.trim() !== '', text } };\ntry {\n  return { json: { ...base, ok: true, payload: JSON.parse(text) } };\n} catch {\n  return { json: { ...base, ok: false, error_code: 'invalid_json' } };\n}\n"
+      }
+    },
+    {
+      "id": "b7d0b0a1-0706-4000-8000-000000000007",
+      "name": "Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Reply to the backend: the answer and the token counts (the backend prices the run).\nconst parsed = $input.first().json;\nif (!parsed.ok) throw new Error('No usable answer: ' + (parsed.error_code || 'empty'));\nreturn [{ json: { answer: parsed.text.slice(0, 4000), input_tokens: parsed.input_tokens, output_tokens: parsed.output_tokens } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Build request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build request": {
+      "main": [
+        [
+          {
+            "node": "Call Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Claude": {
+      "main": [
+        [
+          {
+            "node": "Parse reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse reply": {
+      "main": [
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "@workflow:Naqsh WF-04 Error Handler"
+  }
+}

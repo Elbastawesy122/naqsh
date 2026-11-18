@@ -25,6 +25,7 @@ describe('loadConfig', () => {
       BACKUP_IN_PROCESS: false,
       LEGACY_EVIDENCE_ENABLED: false,
       AI_CAPABILITIES_RELEASED: false,
+      AI_GLOBAL_MONTHLY_CAP_USD: '0',
       DEMO_OPEN_SIGNUP: false,
       DEMO_SIGNUP_ROLES: [],
       APP_ORIGINS: ['https://naqsh.example', 'https://second.example'],

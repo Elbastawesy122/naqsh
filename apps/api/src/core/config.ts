@@ -125,6 +125,13 @@ export const ConfigSchema = z.object({
    * only after I5 (EX-13 provider terms reviewed, EX-18 monthly cost cap approved).
    */
   AI_CAPABILITIES_RELEASED: booleanFlag,
+  /** EX-18: global monthly AI spending cap in USD across every capability (hard stop). */
+  AI_GLOBAL_MONTHLY_CAP_USD: z
+    .string()
+    .regex(/^d{1,6}(.d{1,4})?$/)
+    .default('0'),
+  /** WF-07 webhook (assistant), signed like WF-01; unset = the assistant is unavailable. */
+  N8N_ASSISTANT_WEBHOOK_URL: z.url().optional(),
 
   // --- OD-7: daily backup inside the API service (no separate Railway cron service) ---
   /** Spawns `backup.js run-if-due` every 15 min (needs pg_dump 18 and BACKUP_STORAGE_*). */

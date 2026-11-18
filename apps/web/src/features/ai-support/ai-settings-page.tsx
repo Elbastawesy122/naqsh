@@ -46,6 +46,7 @@ const REASONS: Record<NonNullable<Setting['unavailableReason']>, string> = {
   DAILY_RUN_CAP_REACHED: 'بلغت السقف اليومي',
   MONTHLY_RUN_CAP_REACHED: 'بلغت السقف الشهري للتشغيلات',
   MONTHLY_COST_CAP_REACHED: 'بلغت السقف المالي الشهري',
+  GLOBAL_COST_CAP_REACHED: 'بلغ السقف المالي الكلي (EX-18)',
 };
 
 export function AiSettingsPage() {
@@ -127,6 +128,21 @@ export function AiSettingsPage() {
         الذكاء الاصطناعي يقترح فقط ولا يعتمد ولا يغيّر أي بيانات. كل القدرات معطلة افتراضيًا، وكل
         تغيير يتطلب سببًا وتأكيد الهوية ويُسجَّل في سجل التدقيق.
       </p>
+      {settings.data ? (
+        <Alert
+          variant={settings.data.global.reached ? 'destructive' : 'default'}
+          data-testid="ai-global-cap"
+        >
+          <AlertDescription>
+            السقف المالي الشهري الكلي (EX-18):{' '}
+            <bdi dir="ltr">${settings.data.global.monthlyCapUsd}</bdi> — المستهلك هذا الشهر:{' '}
+            <bdi dir="ltr">${settings.data.global.costThisMonthUsd}</bdi>
+            {settings.data.global.reached
+              ? ' — بلغ السقف: كل القدرات متوقفة حتى الشهر القادم.'
+              : ''}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {settings.data && !settings.data.released ? (
         <Alert data-testid="ai-not-released">
           <AlertDescription>

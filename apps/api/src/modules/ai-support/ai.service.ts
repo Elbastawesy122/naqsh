@@ -12,6 +12,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 import {
+  AI_MODEL_PRICES,
   AI_SUGGESTION_PAYLOADS,
   type AiCapability,
   type AiUnavailableReason,
@@ -25,6 +26,12 @@ import { AppError, type Db, type Tx, writeAudit } from '../../core/index.js';
 
 const RIYADH_OFFSET_MS = 3 * 3_600_000;
 export const ASSISTANT_TOKEN_TTL_MS = 5 * 60_000;
+
+/** Deployment-level controls: the release gate (I5) and the EX-18 global monthly cap. */
+export interface AiGate {
+  readonly released: boolean;
+  readonly globalCapUsd: string;
+}
 
 /** Start of the Riyadh calendar day and month containing `now`. */
 export const periodStarts = (now: Date): { dayStart: Date; monthStart: Date } => {
@@ -57,6 +64,9 @@ export interface AvailabilityInput {
   readonly runsToday: number;
   readonly runsThisMonth: number;
   readonly costThisMonthUsd: string;
+  /** EX-18 global cap and this month's spend across all capabilities (omitted = not checked). */
+  readonly globalCapUsd?: string;
+  readonly globalCostThisMonthUsd?: string;
 }
 
 /** The budget controller's decision (pure). Null = the capability may run one more time now. */
@@ -68,6 +78,12 @@ export const unavailableReason = (input: AvailabilityInput): AiUnavailableReason
   if (input.runsThisMonth >= input.monthlyRunCap) return 'MONTHLY_RUN_CAP_REACHED';
   if (usdUnits(input.costThisMonthUsd) >= usdUnits(input.monthlyCostCapUsd)) {
     return 'MONTHLY_COST_CAP_REACHED';
+  }
+  if (
+    input.globalCapUsd !== undefined &&
+    usdUnits(input.globalCostThisMonthUsd ?? '0') >= usdUnits(input.globalCapUsd)
+  ) {
+    return 'GLOBAL_COST_CAP_REACHED';
   }
   return null;
 };
@@ -91,10 +107,22 @@ const usageOf = async (db: Db | Tx, capability: AiCapability, now: Date) => {
   };
 };
 
-const viewOf = async (db: Db | Tx, row: SettingRow, released: boolean, now: Date) => {
+/** Spend this Riyadh month across every capability (EX-18 global cap). */
+export const globalCostThisMonth = async (db: Db | Tx, now: Date) => {
+  const { monthStart } = periodStarts(now);
+  const cost = await db.aiRun.aggregate({
+    where: { startedAt: { gte: monthStart } },
+    _sum: { costUsd: true },
+  });
+  return fromUnits(usdUnits(cost._sum.costUsd?.toFixed(4) ?? '0'));
+};
+
+const viewOf = async (db: Db | Tx, row: SettingRow, gate: AiGate, now: Date) => {
   const usage = await usageOf(db, row.capability, now);
   const reason = unavailableReason({
-    released,
+    released: gate.released,
+    globalCapUsd: gate.globalCapUsd,
+    globalCostThisMonthUsd: await globalCostThisMonth(db, now),
     enabled: row.enabled,
     monthlyCostCapUsd: row.monthlyCostCapUsd
       ? fromUnits(usdUnits(row.monthlyCostCapUsd.toFixed(4)))
@@ -122,29 +150,29 @@ export type AiSettingView = Awaited<ReturnType<typeof viewOf>>;
 
 const ORDER: readonly AiCapability[] = ['DOC', 'REVIEW', 'ASSIST', 'INSIGHT'];
 
-export const listAiSettings = async (db: Db, released: boolean, now: Date) => {
+export const listAiSettings = async (db: Db, gate: AiGate, now: Date) => {
   const rows = await db.aiSetting.findMany();
   rows.sort((a, b) => ORDER.indexOf(a.capability) - ORDER.indexOf(b.capability));
-  return Promise.all(rows.map((row) => viewOf(db, row, released, now)));
+  return Promise.all(rows.map((row) => viewOf(db, row, gate, now)));
 };
 
 /** Locks the capability's row (serializes cap checks) and returns its current view. */
-const lockedView = async (tx: Tx, capability: AiCapability, released: boolean, now: Date) => {
+const lockedView = async (tx: Tx, capability: AiCapability, gate: AiGate, now: Date) => {
   await tx.$queryRaw`SELECT 1 FROM ai_settings WHERE capability = ${capability}::ai_capability FOR UPDATE`;
   const row = await tx.aiSetting.findUnique({ where: { capability } });
   if (!row) throw new AppError('NOT_FOUND');
-  return { row, view: await viewOf(tx, row, released, now) };
+  return { row, view: await viewOf(tx, row, gate, now) };
 };
 
 export const capabilityStatus = async (
   db: Db,
   capability: AiCapability,
-  released: boolean,
+  gate: AiGate,
   now: Date,
 ) => {
   const row = await db.aiSetting.findUnique({ where: { capability } });
   if (!row) throw new AppError('NOT_FOUND');
-  const view = await viewOf(db, row, released, now);
+  const view = await viewOf(db, row, gate, now);
   return { capability, available: view.available, reason: view.unavailableReason };
 };
 
@@ -163,12 +191,12 @@ export const updateAiSetting = async (
     capability: AiCapability;
     change: z.output<typeof UpdateAiSettingRequest>;
     actorUserId: string;
-    released: boolean;
+    gate: AiGate;
     correlationId: string;
     now: Date;
   },
 ) => {
-  const { row: before } = await lockedView(tx, input.capability, input.released, input.now);
+  const { row: before } = await lockedView(tx, input.capability, input.gate, input.now);
   const { change } = input;
   const next = {
     enabled: change.enabled ?? before.enabled,
@@ -180,7 +208,7 @@ export const updateAiSetting = async (
         : change.monthlyCostCapUsd,
   };
   if (next.enabled && !before.enabled) {
-    if (!input.released) {
+    if (!input.gate.released) {
       throw new AppError('RULE_VIOLATION', 'AI release gate not cleared.', [
         {
           path: 'enabled',
@@ -222,21 +250,41 @@ export const updateAiSetting = async (
     correlationId: input.correlationId,
     occurredAt: input.now,
   });
-  return viewOf(tx, updated, input.released, input.now);
+  return viewOf(tx, updated, input.gate, input.now);
 };
 
 // ------------------------------------------------------------------------------------------------
 // n8n: runs and suggestions (records only)
 // ------------------------------------------------------------------------------------------------
 
+/**
+ * USD cost in ten-thousandths, rounded UP, from AI_MODEL_PRICES (per million tokens). Unknown models
+ * can't start, so 0 only happens for a run without token counts.
+ */
+export const costOf = (model: string, inputTokens: number, outputTokens: number): bigint => {
+  const price = AI_MODEL_PRICES[model];
+  if (!price) return 0n;
+  // units per MTok × tokens / 1e6, rounded up
+  const numerator =
+    usdUnits(price.inputPerMTok) * BigInt(inputTokens) +
+    usdUnits(price.outputPerMTok) * BigInt(outputTokens);
+  return (numerator + 999_999n) / 1_000_000n;
+};
+
 export const startRun = async (
   tx: Tx,
   input: z.output<typeof StartAiRunRequest>,
-  released: boolean,
+  gate: AiGate,
   now: Date,
   requestedById: string | null = null,
 ) => {
-  const { view } = await lockedView(tx, input.capability, released, now);
+  // EX-13/EX-18: only an approved, priced model can run, so every run's cost is computable.
+  if (!Object.hasOwn(AI_MODEL_PRICES, input.model)) {
+    throw new AppError('RULE_VIOLATION', 'Model not approved.', [
+      { path: 'model', message: 'model_not_approved' },
+    ]);
+  }
+  const { view } = await lockedView(tx, input.capability, gate, now);
   if (view.unavailableReason !== null) throw unavailable(view.unavailableReason);
   const run = await tx.aiRun.create({
     data: {
@@ -259,6 +307,12 @@ export const finishRun = async (
   input: z.output<typeof FinishAiRunRequest>,
   now: Date,
 ) => {
+  const run = await db.aiRun.findUnique({ where: { id: runId }, select: { model: true } });
+  if (!run) throw new AppError('NOT_FOUND');
+  // The backend prices the run from the token counts; a higher reported cost is kept.
+  const computed = costOf(run.model, input.input_tokens ?? 0, input.output_tokens ?? 0);
+  const reported = input.cost_usd === undefined ? 0n : usdUnits(input.cost_usd);
+  const cost = fromUnits(computed > reported ? computed : reported);
   const updated = await db.aiRun.updateMany({
     where: { id: runId, status: 'STARTED' },
     data: {
@@ -266,7 +320,7 @@ export const finishRun = async (
       durationMs: input.duration_ms,
       inputTokens: input.input_tokens ?? null,
       outputTokens: input.output_tokens ?? null,
-      costUsd: input.cost_usd ?? null,
+      costUsd: cost,
       errorCode: input.error_code ?? null,
       finishedAt: now,
     },
@@ -283,7 +337,7 @@ export const finishRun = async (
 export const recordSuggestion = async (
   db: Db,
   input: { runId: string; subjectType: string; subjectId: string; payload: unknown },
-  released: boolean,
+  gate: AiGate,
   now: Date,
 ) => {
   const run = await db.aiRun.findUnique({
@@ -293,7 +347,7 @@ export const recordSuggestion = async (
   if (!run) throw new AppError('NOT_FOUND');
   if (run.status !== 'STARTED' && run.status !== 'SUCCEEDED') throw new AppError('STATE_CONFLICT');
   const setting = await db.aiSetting.findUnique({ where: { capability: run.capability } });
-  if (!released) throw unavailable('NOT_RELEASED');
+  if (!gate.released) throw unavailable('NOT_RELEASED');
   if (!setting?.enabled) throw unavailable('DISABLED');
 
   const schema = AI_SUGGESTION_PAYLOADS[run.capability];
@@ -336,8 +390,8 @@ export const recordSuggestion = async (
 const hashToken = (token: string) => createHash('sha256').update(token, 'utf8').digest('hex');
 
 /** A 5-minute, read-only token bound to the asking user; refused while ASSIST is unavailable. */
-export const issueAssistantToken = async (tx: Tx, userId: string, released: boolean, now: Date) => {
-  const { view } = await lockedView(tx, 'ASSIST', released, now);
+export const issueAssistantToken = async (tx: Tx, userId: string, gate: AiGate, now: Date) => {
+  const { view } = await lockedView(tx, 'ASSIST', gate, now);
   if (view.unavailableReason !== null) throw unavailable(view.unavailableReason);
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(now.getTime() + ASSISTANT_TOKEN_TTL_MS);

@@ -31,6 +31,7 @@ import {
   DecisionPanel,
   RequestWorkflowActions,
 } from '@/features/approvals/approval-panel';
+import { AiSuggestionsPanel } from '@/features/ai-support/ai-panels';
 import { AttachmentsPanel } from '@/features/attachments/attachments-panel';
 import { apiRequest } from '@/lib/api';
 import { usePermissions } from '@/lib/query/use-permissions';
@@ -231,6 +232,7 @@ export function RequestDetail({ requestNo }: { requestNo: string }) {
           <AttachmentsPanel requestNo={r.requestNo} editable={editable} />
         </div>
       ) : null}
+      <AiSuggestionsPanel requestNo={r.requestNo} />
       <div data-slot="request-approvals">
         <ApprovalTimeline requestNo={r.requestNo} />
       </div>

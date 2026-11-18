@@ -26,7 +26,7 @@ describe('navigation (UX only; the API enforces permissions)', () => {
   });
 
   it('shows only permission-free entries without a session', () => {
-    expect(modules([])).toEqual(['home', 'notifications']);
+    expect(modules([])).toEqual(['home', 'ai-support', 'notifications']);
   });
 
   it('marks the active entry', () => {

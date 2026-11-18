@@ -50,7 +50,10 @@ export const buildModuleRoutes = (
 
 /** The n8n integration API (N1; AI1 records), mounted by app.ts at /integrations/v1. */
 export const buildIntegrationApi = (core: CoreDeps) =>
-  buildIntegrationRouter(core, [...createIntegrationRoutes(), ...createAiIntegrationRoutes()]);
+  buildIntegrationRouter(core, [
+    ...createIntegrationRoutes(),
+    ...createAiIntegrationRoutes(() => createStorage(core.config)),
+  ]);
 
 /** §14.4 direct upload path (T-05 fallback), mounted by app.ts at /uploads/v1. */
 export const buildDirectUploads = (core: CoreDeps, storage?: ObjectStorage) =>
