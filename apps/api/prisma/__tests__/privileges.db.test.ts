@@ -33,6 +33,8 @@ const NO_DELETE_SINCE_0001 = [
   'legacy_purchase_requests',
   'legacy_review_notes',
 ];
+/** AI1 (0006): run records and suggestions are kept; settings rows are seeded, never removed. */
+const NO_DELETE_SINCE_0006 = ['ai_runs', 'ai_settings', 'ai_suggestions'];
 
 const privilege = async (client: pg.Client, table: string, kind: string) => {
   const { rows } = await client.query<{ ok: boolean }>(
@@ -149,6 +151,7 @@ describe('clean database: DELETE privileges of the app role', () => {
       '0003_auth_totp_replay',
       '0004_pg_trgm',
       '0005_outbox_retry_since',
+      '0006_ai_support',
     ]);
     expect(noDrift(database.url).status).toBe(0);
   });
@@ -162,7 +165,9 @@ describe('clean database: DELETE privileges of the app role', () => {
          AND NOT has_table_privilege('naqsh_app', c.oid, 'DELETE')
        ORDER BY 1`,
     );
-    expect(rows.map((r) => r.tablename)).toEqual([...PROTECTED, ...NO_DELETE_SINCE_0001].sort());
+    expect(rows.map((r) => r.tablename)).toEqual(
+      [...PROTECTED, ...NO_DELETE_SINCE_0001, ...NO_DELETE_SINCE_0006].sort(),
+    );
   });
 
   it.each(PROTECTED)('%s keeps SELECT, INSERT and UPDATE for the app role', async (table) => {
@@ -307,6 +312,7 @@ describe('existing database: 0002 applied after 0001', () => {
       '0003_auth_totp_replay',
       '0004_pg_trgm',
       '0005_outbox_retry_since',
+      '0006_ai_support',
     ]);
     for (const table of PROTECTED) expect(await privilege(client, table, 'DELETE')).toBe(false);
     expect(await privilege(client, 'purchase_request_items', 'DELETE')).toBe(true);

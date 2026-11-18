@@ -186,6 +186,7 @@ const PAGES = [
   ['admin-departments', '/admin/departments', 'admin'],
   ['admin-settings', '/admin/settings', 'admin'],
   ['admin-integration', '/admin/integration', 'admin'],
+  ['admin-ai', '/admin/ai', 'admin'],
   ['admin-requests', '/admin/requests', 'admin'],
 ];
 // Requests a page may legitimately see fail (the session probe on public pages).

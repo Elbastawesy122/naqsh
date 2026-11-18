@@ -38,6 +38,7 @@ describe('Prisma enums match @naqsh/contracts', () => {
         .filter((f) => f.endsWith('.prisma'))
         .sort(),
     ).toEqual([
+      'ai.prisma',
       'approvals.prisma',
       'attachments.prisma',
       'audit.prisma',

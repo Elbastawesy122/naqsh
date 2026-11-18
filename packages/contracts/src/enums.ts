@@ -55,6 +55,10 @@ export const ENUMS = {
     'DELEGATION_DOC_NEEDED',
   ),
   LegacyVerificationStatus: values('UNVERIFIED', 'NEEDS_REVIEW', 'REVIEWED'),
+  // AI support (AI1, §13.2-13.3): the four capabilities, run outcome, human decision on a suggestion.
+  AiCapability: values('DOC', 'REVIEW', 'ASSIST', 'INSIGHT'),
+  AiRunStatus: values('STARTED', 'SUCCEEDED', 'FAILED', 'OUTPUT_REJECTED'),
+  AiSuggestionStatus: values('PENDING_REVIEW', 'ACCEPTED', 'DISMISSED'),
 } as const;
 
 export const Role = z.enum(ENUMS.Role);
@@ -86,6 +90,10 @@ export const AttachmentStatus = z.enum(ENUMS.AttachmentStatus);
 export const AuditActorType = z.enum(ENUMS.AuditActorType);
 export const LegacyFlag = z.enum(ENUMS.LegacyFlag);
 export const LegacyVerificationStatus = z.enum(ENUMS.LegacyVerificationStatus);
+export const AiCapability = z.enum(ENUMS.AiCapability);
+export type AiCapability = z.infer<typeof AiCapability>;
+export const AiRunStatus = z.enum(ENUMS.AiRunStatus);
+export const AiSuggestionStatus = z.enum(ENUMS.AiSuggestionStatus);
 
 /** Sensitive roles: granted only through a maker-checker admin request (§4.3, D-36, ND-10). */
 export const SENSITIVE_ROLES = [

@@ -120,8 +120,15 @@ Every endpoint has an owner phase and an access rule. Permission checks are laye
 | GET | `/integrations/v1/reports/{period}` | N2 | notifications | n8n key, scope `reports:read` |  |  | `PeriodReportResponse` | Period report figures for WF-02 |
 | GET | `/integrations/v1/exceptions` | N2 | notifications | n8n key, scope `exceptions:read` |  |  | `ExceptionsResponse` | Open exceptions for WF-03 |
 | POST | `/integrations/v1/failures` | N2 | notifications | n8n key, scope `failures:write` |  | `WorkflowFailureRequest` | `WorkflowFailureResponse` | Record a workflow failure from WF-04 |
+| GET | `/api/ai/settings` | AI1 | ai-support | `ai.manage_capabilities` |  |  | `AiSettingsResponse` | AI capability switches, caps and usage |
+| PATCH | `/api/ai/settings/{capability}` | AI1 | ai-support | `ai.manage_capabilities` | yes | `UpdateAiSettingRequest` | `AiSettingDto` | Change an AI capability switch or cap (audited) |
+| POST | `/api/ai/assistant/token` | AI1 | ai-support | any signed-in user |  |  | `AssistantTokenResponse` | Short-lived read-only assistant token (403 while ASSIST is unavailable) |
+| GET | `/integrations/v1/ai/capabilities/{capability}` | AI1 | ai-support | n8n key, scope `ai:runs` |  |  | `AiCapabilityStatusResponse` | Whether a capability may run now (budget controller) |
+| POST | `/integrations/v1/ai/runs` | AI1 | ai-support | n8n key, scope `ai:runs` |  | `StartAiRunRequest` | `StartAiRunResponse` | Reserve a run before calling the model (403 when unavailable) |
+| POST | `/integrations/v1/ai/runs/{runId}/result` | AI1 | ai-support | n8n key, scope `ai:runs` |  | `FinishAiRunRequest` |  | Record a run outcome (numbers only, no text) |
+| POST | `/integrations/v1/ai/suggestions` | AI1 | ai-support | n8n key, scope `ai:suggestions` |  | `RecordAiSuggestionRequest` | `RecordAiSuggestionResponse` | Store a schema-valid suggestion (invalid output is not stored) |
 
-Total: 99 endpoints. AI endpoints are added in AI1.
+Total: 106 endpoints. AI endpoints are added in AI1.
 
 ## Permission catalog (eight roles, §4.2, §8.2)
 

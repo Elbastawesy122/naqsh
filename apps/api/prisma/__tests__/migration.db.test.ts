@@ -84,6 +84,7 @@ describe('migrations on a clean database', () => {
       { migration_name: '0003_auth_totp_replay', finished: true },
       { migration_name: '0004_pg_trgm', finished: true },
       { migration_name: '0005_outbox_retry_since', finished: true },
+      { migration_name: '0006_ai_support', finished: true },
     ]);
     const again = prisma(['migrate', 'deploy'], database.url);
     expect(again.status).toBe(0);
@@ -106,13 +107,16 @@ describe('migrations on a clean database', () => {
     expect(diff.status).toBe(0);
   });
 
-  it('creates every §15.2 table and no AI table (AI tables arrive in AI1)', async () => {
+  it('creates every §15.2 table, including the AI1 tables (0006)', async () => {
     const { rows } = await sql.query<{ tablename: string }>(
       "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations' ORDER BY 1",
     );
     expect(rows.map((r) => r.tablename)).toEqual(
       [
         'admin_requests',
+        'ai_runs',
+        'ai_settings',
+        'ai_suggestions',
         'app_settings',
         'approval_cycles',
         'approval_steps',

@@ -44,4 +44,4 @@ Rules: names are `<entity>.<past_action>`; adding an optional field keeps the ve
 | Fallback (T-08, ND-34) | Long secret header over the private network, and unknown `event_id` rejected at claim |
 | Retry schedule (CFG-11) | 30 s, 120 s, 600 s, 1800 s, 3600 s, then every 10800 s, up to 86400 s; then DEAD and an in-app Admin notification |
 | Deduplication | Deterministic `idempotency_key` (unique); WF-01 claims each (event, recipient, channel) delivery first |
-| Integration scopes | `deliveries`, `reports:read`, `exceptions:read`, `failures:write` |
+| Integration scopes | `deliveries`, `reports:read`, `exceptions:read`, `failures:write`, `ai:runs`, `ai:suggestions` |

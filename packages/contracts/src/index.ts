@@ -18,3 +18,4 @@ export * from './modules/projects.js';
 export * from './modules/requests.js';
 export * from './modules/approvals.js';
 export * from './modules/operations.js';
+export * from './modules/ai.js';

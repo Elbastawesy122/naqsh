@@ -18,7 +18,7 @@
 | `__tests__/*.db.test.ts`               | Migration and constraint tests on a throwaway PostgreSQL 18 database                                                                         |
 | `../prisma.config.ts`                  | Prisma CLI config; `DATABASE_URL` from the environment only                                                                                  |
 
-All §15.2 tables are here except the AI tables (`ai_settings`, `ai_suggestions`, `ai_runs`), which get their own migration in AI1.
+All §15.2 tables are here. The AI tables (`ai_settings`, `ai_runs`, `ai_suggestions`, `schema/ai.prisma`) came with their own migration, 0006 (AI1).
 
 ## Database roles (T-06, §11.3, §18.1)
 

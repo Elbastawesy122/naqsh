@@ -44,6 +44,12 @@ const AREAS: readonly {
     description: 'حالة توصيل الإشعارات، وإعادة إرسال الأحداث المتعثرة، وإخفاقات الـ Workflows.',
     permission: 'integration.manage',
   },
+  {
+    href: '/admin/ai',
+    title: 'الذكاء الاصطناعي',
+    description: 'مفاتيح القدرات وسقوفها والاستهلاك (كلها معطلة حتى اعتماد الإطلاق).',
+    permission: 'ai.manage_capabilities',
+  },
 ];
 
 export default function AdminPage() {

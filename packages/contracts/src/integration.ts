@@ -5,12 +5,14 @@ import { z } from 'zod';
 
 import { IsoDateTime, Uuid } from './common.js';
 
-/** Scopes of integration_clients (§12.6). `ai:*` scopes are added in AI1. */
+/** Scopes of integration_clients (§12.6). `ai:*` (AI1) record runs and suggestions only. */
 export const INTEGRATION_SCOPES = [
   'deliveries',
   'reports:read',
   'exceptions:read',
   'failures:write',
+  'ai:runs',
+  'ai:suggestions',
 ] as const;
 export const IntegrationScope = z.enum(INTEGRATION_SCOPES);
 export type IntegrationScope = z.infer<typeof IntegrationScope>;

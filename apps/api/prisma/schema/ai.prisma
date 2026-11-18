@@ -1,0 +1,95 @@
+// AI support (spec §13.2, ND-16, ND-18, CFG-14). Module: apps/api/src/modules/ai-support (AI1).
+//
+// The backend never calls a model. These tables hold the switches and caps, a record of each run
+// (numbers only: no document text, prompts or model output), and schema-valid suggestions that a
+// person decides on. Migration 0006 grants the app role no DELETE on any of them.
+
+enum AiCapability {
+  DOC
+  REVIEW
+  ASSIST
+  INSIGHT
+
+  @@map("ai_capability")
+}
+
+enum AiRunStatus {
+  STARTED
+  SUCCEEDED
+  FAILED
+  OUTPUT_REJECTED
+
+  @@map("ai_run_status")
+}
+
+enum AiSuggestionStatus {
+  PENDING_REVIEW
+  ACCEPTED
+  DISMISSED
+
+  @@map("ai_suggestion_status")
+}
+
+/// One row per capability, seeded disabled by migration 0006 (CFG-14: all off by default).
+model AiSetting {
+  capability        AiCapability @id
+  enabled           Boolean      @default(false)
+  dailyRunCap       Int          @default(0) @map("daily_run_cap")
+  monthlyRunCap     Int          @default(0) @map("monthly_run_cap")
+  /// USD; null until the owner sets it (EX-18). Enabling requires it.
+  monthlyCostCapUsd Decimal?     @map("monthly_cost_cap_usd") @db.Decimal(12, 4)
+  updatedById       String?      @map("updated_by") @db.Uuid
+  updatedAt         DateTime     @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy User? @relation("AiSettingUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@map("ai_settings")
+}
+
+/// A run is reserved before the model is called (caps count reserved runs) and finished after.
+model AiRun {
+  id            String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  capability    AiCapability
+  workflow      String
+  promptVersion String       @map("prompt_version")
+  model         String
+  status        AiRunStatus  @default(STARTED)
+  durationMs    Int?         @map("duration_ms")
+  inputTokens   Int?         @map("input_tokens")
+  outputTokens  Int?         @map("output_tokens")
+  costUsd       Decimal?     @map("cost_usd") @db.Decimal(12, 4)
+  errorCode     String?      @map("error_code")
+  correlationId String?      @map("correlation_id")
+  /// The asking user for ASSIST runs (AG3); null for event-driven capabilities.
+  requestedById String?      @map("requested_by") @db.Uuid
+  startedAt     DateTime     @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt    DateTime?    @map("finished_at") @db.Timestamptz(3)
+
+  requestedBy User?          @relation("AiRunRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  suggestions AiSuggestion[]
+
+  @@index([capability, startedAt])
+  @@map("ai_runs")
+}
+
+/// Schema-valid model output, stored as a suggestion only; applied (if ever) by a person through the
+/// normal business path, never by this table.
+model AiSuggestion {
+  id            String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  runId         String             @map("run_id") @db.Uuid
+  capability    AiCapability
+  promptVersion String             @map("prompt_version")
+  subjectType   String             @map("subject_type")
+  subjectId     String             @map("subject_id")
+  payload       Json
+  status        AiSuggestionStatus @default(PENDING_REVIEW)
+  decidedById   String?            @map("decided_by") @db.Uuid
+  decidedAt     DateTime?          @map("decided_at") @db.Timestamptz(3)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  run       AiRun @relation(fields: [runId], references: [id], onDelete: Restrict)
+  decidedBy User? @relation("AiSuggestionDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@index([subjectType, subjectId])
+  @@map("ai_suggestions")
+}

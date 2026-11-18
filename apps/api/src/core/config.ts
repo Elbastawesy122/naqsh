@@ -119,6 +119,13 @@ export const ConfigSchema = z.object({
   /** WhatsApp evidence on legacy requests: off until the legal review EX-12 is cleared. */
   LEGACY_EVIDENCE_ENABLED: booleanFlag,
 
+  // --- AI1 (§13.2, I5) ---
+  /**
+   * AI release gate. Off: no capability can be enabled or run, whatever its switch says. Turn on
+   * only after I5 (EX-13 provider terms reviewed, EX-18 monthly cost cap approved).
+   */
+  AI_CAPABILITIES_RELEASED: booleanFlag,
+
   // --- OD-7: daily backup inside the API service (no separate Railway cron service) ---
   /** Spawns `backup.js run-if-due` every 15 min (needs pg_dump 18 and BACKUP_STORAGE_*). */
   BACKUP_IN_PROCESS: booleanFlag,
