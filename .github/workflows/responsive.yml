@@ -1,0 +1,128 @@
+# Responsive UI check: renders every implemented page at phone, tablet and desktop widths with the
+# role that may open it, on a fully job-local stack (throwaway PostgreSQL service → API → `next start`).
+# Nothing external is contacted and no real credential is used: secrets are random per run, accounts
+# are created through the demo signup with random passwords. Screenshots and the report are uploaded
+# as an artifact. GitHub-hosted runner only; no paid service.
+name: Responsive UI
+
+on:
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'packages/contracts/**'
+      - '.github/workflows/responsive.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: responsive-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_COLOR: '1'
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  responsive:
+    name: Responsive check (320–1366 px, all pages)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:18.6
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js (version from .node-version)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Enable pinned pnpm (packageManager field) via Corepack
+        run: |
+          corepack enable pnpm
+          pnpm --version
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Build API and web (once)
+        run: |
+          pnpm --filter @naqsh/api build
+          pnpm --filter @naqsh/web build
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @naqsh/web exec playwright install --with-deps chromium
+
+      - name: Throwaway secrets for this job (random, masked)
+        run: |
+          for key in ORIGIN_SECRET AUTH_SECRET API_DB_PASSWORD; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::${value}"
+            echo "${key}=${value}" >> "$GITHUB_ENV"
+          done
+          value="$(openssl rand -base64 32)"
+          echo "::add-mask::${value}"
+          echo "TOTP_ENCRYPTION_KEY=${value}" >> "$GITHUB_ENV"
+
+      - name: Migrate the throwaway database (real release step) and start the API
+        env:
+          NODE_ENV: development
+          MIGRATOR_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+          APP_ORIGINS: http://127.0.0.1:3100
+          DEMO_OPEN_SIGNUP: 'true'
+          SCHEDULER_ENABLED: 'false'
+          STORAGE_DRIVER: filesystem
+          STORAGE_DIR: ${{ runner.temp }}/naqsh-files
+          PORT: '3001'
+          LOG_LEVEL: warn
+          # Job-local only: the check signs in several demo accounts from one address.
+          AUTH_RATE_LIMIT_PER_CLIENT: '1000'
+        working-directory: apps/api
+        run: |
+          export DATABASE_URL="postgresql://naqsh_api:${API_DB_PASSWORD}@127.0.0.1:5432/postgres"
+          node dist/release.js
+          nohup node --max-old-space-size=256 dist/server.js > "$RUNNER_TEMP/api.log" 2>&1 &
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:3001/healthz
+
+      - name: Start the web (production build, demo mode, local API proxy)
+        working-directory: apps/web
+        run: |
+          NAQSH_API_ORIGIN=http://127.0.0.1:3001 NAQSH_ORIGIN_SECRET="$ORIGIN_SECRET" NAQSH_DEMO_MODE=true \
+            nohup pnpm exec next start --port 3100 --hostname 127.0.0.1 > "$RUNNER_TEMP/web.log" 2>&1 &
+          curl -fsS --retry 60 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:3100/login
+
+      - name: Responsive check (seed, then every page × 320/375/430/768/1024/1366)
+        env:
+          NAQSH_UI_ORIGIN: http://127.0.0.1:3100
+          RESPONSIVE_STRICT: '1'
+        run: node apps/web/e2e/responsive/run.mjs "$RUNNER_TEMP/responsive"
+
+      - name: Server logs on failure (no secrets are logged by the API or Next)
+        if: failure()
+        run: |
+          tail -n 80 "$RUNNER_TEMP/api.log" || true
+          tail -n 80 "$RUNNER_TEMP/web.log" || true
+
+      - name: Upload screenshots and report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: responsive-report
+          path: ${{ runner.temp }}/responsive
+          retention-days: 30
+          if-no-files-found: warn
