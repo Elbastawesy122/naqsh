@@ -88,16 +88,13 @@ beforeAll(async () => {
   ).key;
   const admin = await person(['ADMIN']);
   for (const capability of ['DOC', 'REVIEW', 'ASSIST', 'INSIGHT']) {
-    const r = await request(app)
-      .patch(`/api/ai/settings/${capability}`)
-      .set(admin.headers)
-      .send({
-        enabled: true,
-        dailyRunCap: 50,
-        monthlyRunCap: 500,
-        monthlyCostCapUsd: '2',
-        reason: 'EX-13/EX-18 approved',
-      });
+    const r = await request(app).patch(`/api/ai/settings/${capability}`).set(admin.headers).send({
+      enabled: true,
+      dailyRunCap: 50,
+      monthlyRunCap: 500,
+      monthlyCostCapUsd: '2',
+      reason: 'EX-13/EX-18 approved',
+    });
     expect(r.status).toBe(200);
   }
 });
@@ -190,16 +187,13 @@ describe('AG-DOC and AG-REVIEW on a real request', () => {
       data_base64: png.toString('base64'),
     });
 
-    const run = await request(app)
-      .post('/integrations/v1/ai/runs')
-      .set(bearer())
-      .send({
-        capability: 'DOC',
-        workflow: 'wf-05',
-        prompt_version: 'doc-1',
-        model: 'claude-haiku-5-5',
-        correlation_id: quote.id,
-      });
+    const run = await request(app).post('/integrations/v1/ai/runs').set(bearer()).send({
+      capability: 'DOC',
+      workflow: 'wf-05',
+      prompt_version: 'doc-1',
+      model: 'claude-haiku-5-5',
+      correlation_id: quote.id,
+    });
     const runId = (run.body as { run_id: string }).run_id;
     const stored = await request(app)
       .post('/integrations/v1/ai/suggestions')
@@ -265,15 +259,12 @@ describe('AG-DOC and AG-REVIEW on a real request', () => {
       }
     ).items.find((i) => i.request_no === pr.requestNo);
     expect(item?.context.quotation_extractions).toHaveLength(1);
-    const rrun = await request(app)
-      .post('/integrations/v1/ai/runs')
-      .set(bearer())
-      .send({
-        capability: 'REVIEW',
-        workflow: 'wf-06',
-        prompt_version: 'review-1',
-        model: 'claude-haiku-5-5',
-      });
+    const rrun = await request(app).post('/integrations/v1/ai/runs').set(bearer()).send({
+      capability: 'REVIEW',
+      workflow: 'wf-06',
+      prompt_version: 'review-1',
+      model: 'claude-haiku-5-5',
+    });
     expect(
       (
         await request(app)

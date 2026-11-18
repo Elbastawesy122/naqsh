@@ -18,7 +18,13 @@ return {
         'narrative under 1200 characters; at most 5 highlights, each under 200 characters. No recommendations about specific people. ' +
         'Amounts are in SAR. If the period had no activity, say so.',
       messages: [
-        { role: 'user', content: JSON.stringify({ period: $input.item.json.period, figures: $input.item.json.context }) },
+        {
+          role: 'user',
+          content: JSON.stringify({
+            period: $input.item.json.period,
+            figures: $input.item.json.context,
+          }),
+        },
       ],
     },
   },

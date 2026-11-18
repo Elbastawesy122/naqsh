@@ -56,7 +56,11 @@ const file = isPdf
     }
   : {
       type: 'image',
-      source: { type: 'base64', media_type: $input.item.json.media_type, data: $input.item.json.data_base64 },
+      source: {
+        type: 'base64',
+        media_type: $input.item.json.media_type,
+        data: $input.item.json.data_base64,
+      },
     };
 return {
   json: {
