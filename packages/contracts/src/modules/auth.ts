@@ -108,6 +108,14 @@ export const CreateAdminRequest = z.discriminatedUnion('type', [
     projectId: Uuid,
     reason: Reason,
   }),
+  // OD-5 (approved 2026-11-18): an Admin requests, Senior Management (neither the requester nor
+  // the beneficiary) approves; the role is removed only on approval.
+  z.strictObject({
+    type: z.literal('ROLE_REVOCATION'),
+    beneficiaryUserId: Uuid,
+    role: z.enum(['FINANCE_MANAGER', 'CEO', 'DEPUTY_CEO', 'SENIOR_MANAGEMENT', 'AUDITOR', 'ADMIN']),
+    reason: Reason,
+  }),
 ]);
 export const DecideAdminRequest = z.strictObject({ reason: Reason.optional() });
 export const RejectAdminRequest = z.strictObject({ reason: Reason });

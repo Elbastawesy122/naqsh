@@ -84,6 +84,7 @@ export function UsersPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const disable = useDialogTarget<User>();
   const grant = useDialogTarget<User>();
+  const revoke = useDialogTarget<User>();
   const [link, setLink] = useState<{ user: User; link: string; expiresAt: string } | null>(null);
 
   const params = { page, pageSize: 20, ...(search.trim() === '' ? {} : { q: search.trim() }) };
@@ -205,6 +206,15 @@ export function UsersPage() {
               >
                 طلب دور حساس…
               </DropdownMenuItem>
+              {user.roles.some((role) => (SENSITIVE_ROLES as readonly Role[]).includes(role)) ? (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    revoke.open(user);
+                  }}
+                >
+                  طلب سحب دور حساس…
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 disabled={user.status === 'DISABLED'}
@@ -328,6 +338,15 @@ export function UsersPage() {
         {...grant.props}
         onFiled={() => {
           setNotice('أُرسل الطلب إلى الإدارة العليا للاعتماد. لا يُفعّل الدور قبل الاعتماد.');
+          void refresh();
+        }}
+      />
+      <SensitiveRoleDialog
+        mode="revoke"
+        user={revoke.target}
+        {...revoke.props}
+        onFiled={() => {
+          setNotice('أُرسل طلب السحب إلى الإدارة العليا. لا يُسحب الدور قبل الاعتماد (OD-5).');
           void refresh();
         }}
       />
@@ -477,11 +496,14 @@ const SensitiveForm = z.strictObject({
 });
 
 function SensitiveRoleDialog({
+  mode = 'grant',
   user,
   open,
   onOpenChange,
   onFiled,
 }: {
+  /** OD-5: revocation follows the same maker-checker path as granting. */
+  mode?: 'grant' | 'revoke';
   user: User | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -494,7 +516,7 @@ function SensitiveRoleDialog({
       await apiRequest('/api/admin-requests', {
         method: 'POST',
         body: {
-          type: 'ROLE_GRANT',
+          type: mode === 'revoke' ? 'ROLE_REVOCATION' : 'ROLE_GRANT',
           beneficiaryUserId: user.id,
           role: values.role,
           reason: values.reason,
@@ -512,7 +534,9 @@ function SensitiveRoleDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent data-testid="sensitive-role-dialog">
         <DialogHeader>
-          <DialogTitle>طلب دور حساس لـ {user?.fullName}</DialogTitle>
+          <DialogTitle>
+            {mode === 'revoke' ? 'طلب سحب دور حساس من' : 'طلب دور حساس لـ'} {user?.fullName}
+          </DialogTitle>
           <DialogDescription>
             يُرسل الطلب إلى الإدارة العليا. يعتمده عضو ليس مقدم الطلب ولا المستفيد، ولا يُفعّل الدور
             قبل ذلك.
@@ -534,7 +558,11 @@ function SensitiveRoleDialog({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {SENSITIVE_ROLES.filter((role) => !user?.roles.includes(role)).map((role) => (
+                      {SENSITIVE_ROLES.filter((role) =>
+                        mode === 'revoke'
+                          ? user?.roles.includes(role)
+                          : !user?.roles.includes(role),
+                      ).map((role) => (
                         <SelectItem key={role} value={role}>
                           {ROLE_LABELS[role]}
                         </SelectItem>

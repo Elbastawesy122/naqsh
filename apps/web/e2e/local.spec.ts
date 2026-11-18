@@ -36,7 +36,7 @@ test.describe('RTL layout', () => {
     await snap(page, 'rtl-ui-gallery-desktop');
   });
 
-  test('shell: sidebar at the inline start (right), coming-soon modules not linked', async ({
+  test('shell: sidebar at the inline start (right), module links follow the roles', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -52,15 +52,17 @@ test.describe('RTL layout', () => {
       'aria-current',
       'page',
     );
-    // Requester + PM roles: requests is linked (B1); approvals is listed but not linked yet (C1);
-    // review flags (Finance) and audit are hidden.
+    // Requester + PM roles: requests (B1) and approvals (C1) are linked; review flags (Finance) and
+    // audit are hidden.
     await expect(nav.getByRole('link', { name: 'طلبات الشراء' })).toHaveAttribute(
       'href',
       '/requests',
     );
     await expect(nav.getByRole('link', { name: 'تنبيهات المراجعة' })).toHaveCount(0);
-    await expect(nav.locator('[data-module="approvals"]')).toContainText('قريبًا');
-    await expect(nav.locator('[data-module="approvals"] a')).toHaveCount(0);
+    await expect(nav.getByRole('link', { name: 'الموافقات' })).toHaveAttribute(
+      'href',
+      '/approvals',
+    );
     await expect(nav.locator('[data-module="audit"]')).toHaveCount(0);
     await snap(page, 'rtl-shell-desktop', false);
   });

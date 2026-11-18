@@ -6,6 +6,8 @@ import {
   type RouteImplementation,
 } from '../core/index.js';
 import { createAiIntegrationRoutes, createAiRoutes } from './ai-support/index.js';
+import { createApprovalRoutes } from './approvals/index.js';
+import { createDelegationRoutes } from './delegations/index.js';
 import { buildDirectUploadRouter, createAttachmentRoutes } from './attachments/index.js';
 import { createAuditRoutes } from './audit/index.js';
 import {
@@ -14,6 +16,7 @@ import {
   createNotificationRoutes,
 } from './notifications/index.js';
 import { createLegacyRoutes } from './legacy/index.js';
+import { createRetentionRoutes } from './ops/index.js';
 import { createProjectRoutes } from './projects/index.js';
 import { createReportRoutes } from './reports/index.js';
 import { createRequestRoutes } from './requests/index.js';
@@ -34,11 +37,14 @@ export const buildModuleRoutes = (
   ...createProjectRoutes(core),
   ...createSupplierRoutes(core),
   ...createRequestRoutes(core),
+  ...createApprovalRoutes(core),
   ...createAttachmentRoutes(core, options.storage ?? createStorage(core.config)),
+  ...createDelegationRoutes(core, options.storage ?? createStorage(core.config)),
   ...createAuditRoutes(core),
   ...createReportRoutes(core),
   ...createNotificationRoutes(core),
   ...createLegacyRoutes(core),
+  ...createRetentionRoutes(core),
   ...createAiRoutes(core),
 ];
 

@@ -27,10 +27,20 @@ export const StepDecisionRequest = z
     comment: z.string().trim().max(2000).optional(),
     priorityDecision: Priority.optional(),
     budgetExceptionAck: z.boolean().optional(),
+    /**
+     * OD-1 (A4, approved option B): the PM step confirms or corrects the requester's budget-overrun
+     * answer. A correction to true ADDS the missing FINANCE/CEO steps to the active cycle; a
+     * correction to false is recorded but never removes a step. PM step, approval only.
+     */
+    budgetExceededCorrection: z.boolean().optional(),
   })
   .refine((v) => v.decision !== 'REJECTED' || Boolean(v.comment), {
     message: 'A rejection requires a reason',
     path: ['comment'],
+  })
+  .refine((v) => v.decision === 'APPROVED' || v.budgetExceededCorrection === undefined, {
+    message: 'A budget-flag correction is made with an approval',
+    path: ['budgetExceededCorrection'],
   });
 
 export const CancelApprovedRequest = z.strictObject({ version: Version, reason: Reason });
@@ -47,6 +57,10 @@ export const ApprovalStepDto = z.strictObject({
   comment: z.string().nullable(),
   priorityDecision: Priority.nullable(),
   budgetExceptionAck: z.boolean().nullable(),
+  /** OD-1: the PM's corrected budget-overrun answer, when the PM changed it. */
+  budgetFlagCorrection: z.boolean().nullable(),
+  /** True when the step was added to the running cycle by a PM budget-flag correction (OD-1). */
+  addedByCorrection: z.boolean(),
   blockedReason: BlockedReason.nullable(),
   assignedAt: IsoDateTime.nullable(),
   decidedAt: IsoDateTime.nullable(),

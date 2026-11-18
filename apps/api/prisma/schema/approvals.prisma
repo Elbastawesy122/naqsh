@@ -71,21 +71,25 @@ model ApprovalCycle {
 /// double approval (§15.3). There is deliberately NO constraint stopping one person from
 /// deciding several steps (D-21).
 model ApprovalStep {
-  id                 String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  cycleId            String            @map("cycle_id") @db.Uuid
-  stepOrder          Int               @map("step_order")
-  requiredAuthority  Authority         @map("required_authority")
-  status             StepStatus        @default(WAITING)
-  decidedById        String?           @map("decided_by") @db.Uuid
-  actingForUserId    String?           @map("acting_for_user_id") @db.Uuid
-  delegationId       String?           @map("delegation_id") @db.Uuid
-  decision           ApprovalDecision?
-  comment            String?
-  priorityDecision   Priority?         @map("priority_decision")
-  budgetExceptionAck Boolean?          @map("budget_exception_ack")
-  blockedReason      BlockedReason?    @map("blocked_reason")
-  assignedAt         DateTime?         @map("assigned_at") @db.Timestamptz(3)
-  decidedAt          DateTime?         @map("decided_at") @db.Timestamptz(3)
+  id                   String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  cycleId              String            @map("cycle_id") @db.Uuid
+  stepOrder            Int               @map("step_order")
+  requiredAuthority    Authority         @map("required_authority")
+  status               StepStatus        @default(WAITING)
+  decidedById          String?           @map("decided_by") @db.Uuid
+  actingForUserId      String?           @map("acting_for_user_id") @db.Uuid
+  delegationId         String?           @map("delegation_id") @db.Uuid
+  decision             ApprovalDecision?
+  comment              String?
+  priorityDecision     Priority?         @map("priority_decision")
+  budgetExceptionAck   Boolean?          @map("budget_exception_ack")
+  /// OD-1: the PM's corrected budget-overrun answer (null = not corrected).
+  budgetFlagCorrection Boolean?          @map("budget_flag_correction")
+  /// OD-1: added to the running cycle by a PM budget-flag correction (never removed).
+  addedByCorrection    Boolean           @default(false) @map("added_by_correction")
+  blockedReason        BlockedReason?    @map("blocked_reason")
+  assignedAt           DateTime?         @map("assigned_at") @db.Timestamptz(3)
+  decidedAt            DateTime?         @map("decided_at") @db.Timestamptz(3)
 
   cycle      ApprovalCycle @relation(fields: [cycleId], references: [id], onDelete: Restrict)
   decidedBy  User?         @relation("StepDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)

@@ -25,6 +25,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  ApprovalTimeline,
+  approvalKeys,
+  DecisionPanel,
+  RequestWorkflowActions,
+} from '@/features/approvals/approval-panel';
 import { AttachmentsPanel } from '@/features/attachments/attachments-panel';
 import { apiRequest } from '@/lib/api';
 import { usePermissions } from '@/lib/query/use-permissions';
@@ -66,6 +72,10 @@ export function RequestDetail({ requestNo }: { requestNo: string }) {
     );
   }
   const r = request.data;
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: requestKeys.all });
+    await queryClient.invalidateQueries({ queryKey: approvalKeys.all });
+  };
   const mine = r.requesterId === userId;
   const editable = mine && (r.status === 'DRAFT' || r.status === 'REJECTED');
   const supersedable =
@@ -132,6 +142,9 @@ export function RequestDetail({ requestNo }: { requestNo: string }) {
           ) : null}
         </div>
       </div>
+
+      <RequestWorkflowActions request={r} onChanged={refresh} />
+      <DecisionPanel request={r} onChanged={refresh} />
 
       {r.supersedesRequestNo !== null ? (
         <Alert>
@@ -218,8 +231,9 @@ export function RequestDetail({ requestNo }: { requestNo: string }) {
           <AttachmentsPanel requestNo={r.requestNo} editable={editable} />
         </div>
       ) : null}
-      {/* Slot filled in I1: approval timeline and actions (C1). */}
-      <div data-slot="request-approvals" />
+      <div data-slot="request-approvals">
+        <ApprovalTimeline requestNo={r.requestNo} />
+      </div>
 
       <ReasonDialog
         {...dialog.props}

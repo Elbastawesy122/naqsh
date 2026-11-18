@@ -1,4 +1,6 @@
-# Owner decision requests (open as of 2026-11-18)
+# Owner decision requests
+
+> **All three decisions were approved by the owner on 2026-11-18:** OD-1 = option B (add-only), OD-5 = maker-checker revocation (Admin requests, Senior Management decides, no self-approval), OD-6 = Auditor reviews and sets legal holds, Senior Management approves disposal, no disposal under hold. They are implemented in the C1 PR. The text below is the request as it was submitted.
 
 Three governance decisions block roadmap work. Nothing below has been decided by the engineering
 side: the options are taken from the specification and the implementation records, and each

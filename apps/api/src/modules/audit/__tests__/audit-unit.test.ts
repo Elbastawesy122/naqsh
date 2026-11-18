@@ -18,6 +18,10 @@ describe('scenario 18: the Auditor changes nothing', () => {
       'POST /api/audit-logs/export',
       'POST /api/audit-logs/verify',
       'POST /api/legacy/requests/{legacyRequestId}/notes',
+      // OD-6 (approved 2026-11-18): reviewing records due for disposal and the legal hold. They
+      // record a review decision and never change the business record itself.
+      'POST /api/retention-reviews/{reviewId}/legal-hold',
+      'POST /api/retention-reviews/{reviewId}/review',
     ]);
   });
 

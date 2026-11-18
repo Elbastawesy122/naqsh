@@ -334,6 +334,26 @@ export const PERMISSIONS = define({
     financial: false,
     grants: { ADMIN: 'all' },
   },
+  // Retention review and legal hold (OD-6, approved 2026-11-18; §20.3).
+  'retention.read': {
+    spec: '§20.3 records due for disposal (OD-6)',
+    stepUp: false,
+    financial: false,
+    grants: { AUDITOR: 'all', SENIOR_MANAGEMENT: 'all' },
+  },
+  'retention.review': {
+    spec: '§20.3 review eligible records and place or lift a legal hold (OD-6: Auditor)',
+    stepUp: true,
+    financial: false,
+    grants: { AUDITOR: 'all' },
+  },
+  'retention.decide_disposal': {
+    spec: '§20.3 approve or reject disposal (OD-6: Senior Management); not while on legal hold',
+    stepUp: true,
+    financial: false,
+    grants: { SENIOR_MANAGEMENT: 'all' },
+    condition: 'Reviewed by the Auditor and not on legal hold; execution waits for EX-11',
+  },
   'ai.manage_capabilities': {
     spec: '§8.2 AI capability switches (endpoints arrive in AI1)',
     stepUp: true,

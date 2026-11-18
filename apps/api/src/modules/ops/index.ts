@@ -16,6 +16,13 @@ export {
   type BackupDeps,
   type RestoreRecord,
 } from './backup.service.js';
+export { createRetentionRoutes } from './retention.routes.js';
+export {
+  decideDisposal,
+  listRetentionReviews,
+  reviewRecord,
+  setLegalHold,
+} from './retention-review.js';
 export {
   assertDisposalDisabled,
   DISPOSAL_ENABLED,

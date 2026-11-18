@@ -16,6 +16,14 @@ enum RetentionReviewStatus {
   @@map("retention_review_status")
 }
 
+/// OD-6: Senior Management's disposal decision (execution stays disabled until EX-11).
+enum DisposalDecision {
+  APPROVED
+  REJECTED
+
+  @@map("disposal_decision")
+}
+
 /// Append-only (§11.3, ND-25): the app role has INSERT and SELECT only, and a trigger rejects
 /// UPDATE, DELETE and TRUNCATE for everyone. hash = SHA-256 chain written by the F2 audit writer.
 /// People are referenced by id only; no names, emails, IPs, tokens or document content (ND-26).
@@ -42,18 +50,26 @@ model AuditLog {
 
 /// Records eligible for disposal and their review (D-56). Disposal itself stays disabled (EX-11).
 model RetentionReview {
-  id              String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  entityType      String                @map("entity_type")
-  entityId        String                @map("entity_id")
-  eligibleAt      DateTime              @map("eligible_at") @db.Timestamptz(3)
-  status          RetentionReviewStatus @default(PENDING)
-  legalHold       Boolean               @default(false) @map("legal_hold")
-  legalHoldReason String?               @map("legal_hold_reason")
-  reviewedById    String?               @map("reviewed_by") @db.Uuid
-  reviewedAt      DateTime?             @map("reviewed_at") @db.Timestamptz(3)
-  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  id                     String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  entityType             String                @map("entity_type")
+  entityId               String                @map("entity_id")
+  eligibleAt             DateTime              @map("eligible_at") @db.Timestamptz(3)
+  status                 RetentionReviewStatus @default(PENDING)
+  legalHold              Boolean               @default(false) @map("legal_hold")
+  legalHoldReason        String?               @map("legal_hold_reason")
+  reviewedById           String?               @map("reviewed_by") @db.Uuid
+  reviewedAt             DateTime?             @map("reviewed_at") @db.Timestamptz(3)
+  legalHoldSetById       String?               @map("legal_hold_set_by") @db.Uuid
+  legalHoldSetAt         DateTime?             @map("legal_hold_set_at") @db.Timestamptz(3)
+  disposalDecision       DisposalDecision?     @map("disposal_decision")
+  disposalDecidedById    String?               @map("disposal_decided_by") @db.Uuid
+  disposalDecidedAt      DateTime?             @map("disposal_decided_at") @db.Timestamptz(3)
+  disposalDecisionReason String?               @map("disposal_decision_reason")
+  createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  reviewedBy User? @relation(fields: [reviewedById], references: [id], onDelete: Restrict)
+  reviewedBy        User? @relation("RetentionReviewedBy", fields: [reviewedById], references: [id], onDelete: Restrict)
+  legalHoldSetBy    User? @relation("RetentionLegalHoldSetBy", fields: [legalHoldSetById], references: [id], onDelete: Restrict)
+  disposalDecidedBy User? @relation("RetentionDisposalDecidedBy", fields: [disposalDecidedById], references: [id], onDelete: Restrict)
 
   @@unique([entityType, entityId])
   @@map("retention_reviews")

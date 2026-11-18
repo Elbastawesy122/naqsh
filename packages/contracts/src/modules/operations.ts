@@ -9,10 +9,12 @@ import {
   AttachmentStatus,
   AttachmentValidationStatus,
   AuditActorType,
+  DisposalDecision,
   LegacyFlag,
   LegacyVerificationStatus,
   Priority,
   RequestStatus,
+  RetentionReviewStatus,
 } from '../enums.js';
 
 // Attachments (§10.1). The file itself is the multipart "file" part; these are the other fields.
@@ -201,3 +203,52 @@ export const UpdateSettingRequest = z.strictObject({ value: z.unknown(), reason:
 
 /** Request number of the record a component belongs to, used in links. */
 export const RequestRef = z.strictObject({ requestNo: RequestNo });
+
+// Retention review and legal hold (D3 + OD-6, approved 2026-11-18; §20.3, D-56).
+// The Auditor reviews records the daily job marked eligible and places or lifts a legal hold;
+// Senior Management approves or rejects disposal of a reviewed record that is not on hold.
+// Disposal itself stays disabled until EX-11 (legal opinion): approval is a recorded decision.
+export const RetentionReviewDto = z.strictObject({
+  id: Uuid,
+  entityType: z.string(),
+  entityId: z.string(),
+  /** Request number when the record is a purchase request (display only). */
+  reference: z.string().nullable(),
+  eligibleAt: IsoDateTime,
+  status: RetentionReviewStatus,
+  reviewedBy: Uuid.nullable(),
+  reviewedAt: IsoDateTime.nullable(),
+  legalHold: z.boolean(),
+  legalHoldReason: z.string().nullable(),
+  legalHoldSetBy: Uuid.nullable(),
+  legalHoldSetAt: IsoDateTime.nullable(),
+  disposalDecision: DisposalDecision.nullable(),
+  disposalDecidedBy: Uuid.nullable(),
+  disposalDecidedAt: IsoDateTime.nullable(),
+  disposalDecisionReason: z.string().nullable(),
+  /** Always false until EX-11: no disposal code path exists. */
+  disposalEnabled: z.boolean(),
+});
+export const RetentionReviewListQuery = z.strictObject({
+  status: RetentionReviewStatus.optional(),
+  legalHold: z.enum(['true', 'false']).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(50),
+});
+export const RetentionReviewListResponse = z.strictObject({
+  items: z.array(RetentionReviewDto),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  total: z.number().int().min(0),
+});
+/** The Auditor marks a record reviewed (optionally with a note). */
+export const ReviewRetentionRequest = z.strictObject({
+  note: z.string().trim().max(2000).optional(),
+});
+/** Place (with a reason: dispute, audit, obligation) or lift (with a reason) a legal hold. */
+export const SetLegalHoldRequest = z.strictObject({ legalHold: z.boolean(), reason: Reason });
+/** Senior Management's disposal decision; a reason is always required. */
+export const DisposalDecisionRequest = z.strictObject({
+  decision: DisposalDecision,
+  reason: Reason,
+});

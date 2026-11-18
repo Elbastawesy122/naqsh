@@ -278,10 +278,11 @@ export const removeRegularRole = async (
 ) => {
   notSelf(actor, userId, 'You cannot change your own roles.');
   if (!isRegular(role)) {
-    // OD-5: the revocation policy for sensitive roles is an open owner decision.
+    // OD-5 (approved 2026-11-18): sensitive roles are revoked through a ROLE_REVOCATION admin
+    // request that Senior Management approves (maker-checker), never directly.
     throw new AppError(
       'RULE_VIOLATION',
-      'Sensitive roles cannot be removed here; disable the user if access must end now.',
+      'Sensitive roles are revoked through an admin request approved by Senior Management.',
     );
   }
   await withTransaction(deps.db, async (tx) => {
@@ -443,6 +444,32 @@ export const fileAdminRequest = async (
         requestedById: actor.userId,
         correlationId,
       });
+    } else if (input.type === 'ROLE_REVOCATION') {
+      // OD-5: an Admin requests; Senior Management (not the requester, not the beneficiary)
+      // decides; the role is removed only when the request is approved.
+      if (input.beneficiaryUserId === actor.userId) {
+        throw new AppError('RULE_VIOLATION', 'You cannot request revoking your own role.');
+      }
+      const beneficiary = await requireUser(tx, input.beneficiaryUserId);
+      if (!beneficiary.roles.some((row) => row.role === input.role)) {
+        throw new AppError('STATE_CONFLICT', 'The user does not hold this role.');
+      }
+      const pending = await tx.adminRequest.count({
+        where: {
+          type: 'ROLE_REVOCATION',
+          status: 'PENDING',
+          beneficiaryUserId: input.beneficiaryUserId,
+          payload: { path: ['role'], equals: input.role },
+        },
+      });
+      if (pending > 0) throw new AppError('STATE_CONFLICT', 'A pending request already exists.');
+      created = await createAdminRequest(tx, {
+        type: 'ROLE_REVOCATION',
+        payload: { role: input.role, reason: input.reason },
+        beneficiaryUserId: input.beneficiaryUserId,
+        requestedById: actor.userId,
+        correlationId,
+      });
     } else {
       const project = await tx.project.findUnique({ where: { id: input.projectId } });
       if (!project) throw new AppError('NOT_FOUND');
@@ -473,7 +500,9 @@ export const fileAdminRequest = async (
       title:
         input.type === 'ROLE_GRANT'
           ? `طلب منح دور ${ROLE_LABELS_AR[input.role]} بانتظار اعتمادك`
-          : 'طلب إعادة تفعيل مشروع بانتظار اعتمادك',
+          : input.type === 'ROLE_REVOCATION'
+            ? `طلب سحب دور ${ROLE_LABELS_AR[input.role]} بانتظار اعتمادك`
+            : 'طلب إعادة تفعيل مشروع بانتظار اعتمادك',
       link: '/admin/requests',
       now,
     });
@@ -512,6 +541,29 @@ export const decideRequest = async (
         correlationId,
         now,
         adminRequestId: decided.id,
+      });
+    }
+    if (decision === 'APPROVED' && decided.type === 'ROLE_REVOCATION') {
+      const role = payload['role'] as Role;
+      const beneficiary = decided.beneficiaryUserId;
+      if (!beneficiary || !isSensitive(role)) throw new Error('Malformed ROLE_REVOCATION request');
+      const removed = await tx.userRole.deleteMany({ where: { userId: beneficiary, role } });
+      if (removed.count === 0) {
+        throw new AppError('STATE_CONFLICT', 'The user no longer holds this role.');
+      }
+      await notifyUsers(tx, [beneficiary], {
+        type: 'user.role_removed',
+        title: `سُحب دور: ${ROLE_LABELS_AR[role]}`,
+        now,
+      });
+      await writeAudit(tx, {
+        actor: { type: 'PRINCIPAL', userId: actor.userId },
+        action: 'user.role_revoked',
+        entityType: 'user',
+        entityId: beneficiary,
+        changes: { role, adminRequestId: decided.id, requestedBy: decided.requestedById },
+        correlationId,
+        occurredAt: now,
       });
     }
     if (decision === 'APPROVED' && decided.type === 'PROJECT_REACTIVATION') {
