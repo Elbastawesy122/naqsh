@@ -120,7 +120,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b bg-background/95 px-4 backdrop-blur">
-          <div className="flex items-center gap-2 md:hidden">
+          <div className="flex min-w-0 items-center gap-2 md:hidden">
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <Button
                 variant="ghost"
@@ -153,7 +153,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {session.isPending ? (
             <Skeleton className="h-8 w-32" />
           ) : user !== undefined ? (
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-1 sm:gap-2">
               <NotificationBell />
               <UserMenu fullName={user.fullName} email={user.email} roles={user.roles} />
             </div>
@@ -161,7 +161,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <main id="main" className="flex-1 p-4 md:p-6">
-          <div className="mx-auto grid w-full max-w-6xl gap-6">
+          {/* One minmax(0,1fr) column: page content can never widen the page beyond the screen. */}
+          <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6">
             {session.isError && <SessionNotice error={session.error} />}
             {children}
           </div>

@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Control, FieldValues, Path } from 'react-hook-form';
 import { z } from 'zod';
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 
@@ -33,9 +33,10 @@ export function AuthCard({
         </p>
         <Card data-testid={testId}>
           <CardHeader>
-            <CardTitle>
-              <h1 className="text-xl font-bold">{title}</h1>
-            </CardTitle>
+            {/* The page heading itself (CardTitle is an h2; nesting an h1 in it broke hydration). */}
+            <h1 data-slot="card-title" className="text-xl leading-none font-bold">
+              {title}
+            </h1>
             {description !== undefined ? <CardDescription>{description}</CardDescription> : null}
           </CardHeader>
           <CardContent>{children}</CardContent>

@@ -6,7 +6,12 @@ import { cn } from '@/lib/utils';
 
 export function Table({ className, ...props }: ComponentProps<'table'>) {
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    // contain-inline-size: the table scrolls inside this container and its width never sizes the
+    // page. Without it, nowrap columns pushed every wrapping grid wider than the screen.
+    <div
+      data-slot="table-container"
+      className="relative w-full overflow-x-auto overscroll-x-contain [contain:inline-size]"
+    >
       <table
         data-slot="table"
         className={cn('w-full caption-bottom text-sm', className)}
