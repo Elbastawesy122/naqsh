@@ -94,7 +94,7 @@ function DocSuggestion({ s, onDone }: { s: Suggestion; onDone: () => Promise<voi
       </div>
       <dl className="grid gap-1 sm:grid-cols-2">
         {Object.entries(FIELD_LABELS).map(([key, label]) => {
-          const field = p[key as keyof typeof FIELD_LABELS & keyof typeof p] as
+          const field = (p as Record<string, unknown>)[key] as
             { value: string | null; confidence: number } | undefined;
           return (
             <div key={key} className="flex gap-2">

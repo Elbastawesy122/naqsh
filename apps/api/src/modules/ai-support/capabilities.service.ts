@@ -340,12 +340,29 @@ const usersWith = async (db: Db, roles: readonly Role[]) =>
     })
   ).map((u) => u.id);
 
-/** In-app notice that a suggestion is ready (§12.1: written by the backend, not n8n). */
-export const notifySuggestion = async (db: Db, suggestionId: string, now: Date) => {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * In-app notice that a suggestion is ready (§12.1: written by the backend, not n8n). Best effort:
+ * the suggestion is already stored, so a notification problem is logged and never fails the call.
+ */
+export const notifySuggestion = async (db: Db, logger: Logger, suggestionId: string, now: Date) => {
+  try {
+    await notifyOrThrow(db, suggestionId, now);
+  } catch (error) {
+    logger.warn('AI suggestion notification failed', {
+      suggestionId,
+      reason: error instanceof Error ? error.name : 'error',
+    });
+  }
+};
+
+const notifyOrThrow = async (db: Db, suggestionId: string, now: Date) => {
   const s = await db.aiSuggestion.findUnique({ where: { id: suggestionId } });
   if (!s) return;
   await withTransaction(db, async (tx) => {
     if (s.capability === 'DOC') {
+      if (!UUID.test(s.subjectId)) return;
       const a = await tx.attachment.findUnique({
         where: { id: s.subjectId },
         select: { request: { select: { requestNo: true, requesterId: true } } },

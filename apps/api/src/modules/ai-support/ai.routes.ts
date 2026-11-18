@@ -237,7 +237,7 @@ export const createAiIntegrationRoutes = (
         gateOf(deps.config),
         now,
       );
-      await notifySuggestion(deps.db, suggestion.suggestion_id, now);
+      await notifySuggestion(deps.db, deps.logger, suggestion.suggestion_id, now);
       res.status(201).json(suggestion);
     },
   },

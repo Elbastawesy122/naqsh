@@ -354,10 +354,9 @@ describe('EX-18 global cap', () => {
        VALUES ('INSIGHT', 'seed', 'v', 'claude-haiku-5-5', 'SUCCEEDED', 5, now(), now())`,
     );
     const status = await request(app).get('/integrations/v1/ai/capabilities/DOC').set(bearer());
-    expect(status.body).toMatchObject({
-      available: false,
-      reason: expect.stringMatching(/COST_CAP_REACHED/),
-    });
+    const body = status.body as { available: boolean; reason: string };
+    expect(body.available).toBe(false);
+    expect(body.reason).toMatch(/COST_CAP_REACHED/);
     const work = await request(app).get('/integrations/v1/ai/work/doc').set(bearer());
     expect(work.body).toEqual({ items: [] });
     const requester = await person(['REQUESTER']);
