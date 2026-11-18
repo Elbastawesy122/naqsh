@@ -1,4 +1,4 @@
-| n8n workflows | WF-01..04 **active**, identical to source; 2026-11-17 incident and evidence in `docs/notifications-integration.md` §9 || Latest successful checks | Prod: WF-01 E2E (supplier.pending_approval → claim → Resend → SENT), retry with WF-01 down, webhook/API auth, WF-03 run, 20 sign-ins at 118–122 MB || Branch | `main` at `b314ad6` (+ docs) || Current phase / task | Responsive UI repair across all screens (owner request 2026-11-17, after n8n recovery) || Last verified completed | n8n recovery (#28, #29): WF-01 recipient-less events acknowledged; API memory fixed (heap 128 MB + glibc arena limits); prod E2E verified 2026-11-17 |# Naqsh execution tracker
+# Naqsh execution tracker
 
 The single place that shows where the roadmap stands. Source of truth for phases, dependencies and acceptance criteria: `Procurement-System-Analysis-Updated.md` §23. Update this file in every phase PR.
 
@@ -10,18 +10,18 @@ Columns: _Impl_ = implemented, _Local_ = tested locally, _CI_ = verified in CI, 
 
 Read this first after an interruption. Updated at every milestone.
 
-| Item                     | Value                                                                                                                                        |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Last verified completed  | D2 backend (#24, `615c28d`); demo signup (#26); T-05 fallback (#23); all CI green; production deployed 2026-11-17                            |
-| Current phase / task     | Production live as a **demo** (owner decision): open signup, banner. Next: D2 web screen; AI1; C1/C2 wait for OD-1                           |
-| Branch                   | `main` at `615c28d`                                                                                                                          |
-| Uncommitted changes      | None                                                                                                                                         |
-| Latest successful checks | signup journey DB 12/12 (all 8 roles); legacy DB 8/8 + normalize 17/17; attachments 14/14; notifications 25/25; live n8n tests; prod probes  |
-| Outstanding failures     | None in CI. Locally, a DB suite occasionally fails at setup under memory pressure and passes on rerun.                                       |
-| Deployment               | **Live**: web https://naqsh-sand.vercel.app, API https://naqsh-api-production.up.railway.app (0.1 vCPU / 300 MB cap)                         |
-| n8n workflows            | WF-01..04 **active** in the owner's n8n (`docs/notifications-integration.md` §9); email limited to the Resend owner inbox until EX-08        |
-| Next exact action        | D2 web screen (`/legacy`); AI1 foundation (disabled until EX-13/EX-18); owner: cross-browser T-05 check and live signup journey              |
-| Local machine notes      | Native PG via `pnpm dev:postgres start`; DB tests through a node wrapper that loads `.env` without printing it; run heavy jobs one at a time |
+| Item                     | Value                                                                                                                                                                               |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Last verified completed  | Responsive UI repair (#31, `e3995e2`): 25 pages × 320–1366 px, 0 issues in CI (from 92); web deployed, public pages verified in production. Before it: n8n recovery (#28, #29, #30) |
+| Current phase / task     | Production live as a **demo** (owner decision): open signup, banner. Next: D2 web screen; AI1; C1/C2 wait for OD-1                                                                  |
+| Branch                   | `main` at `e3995e2`                                                                                                                                                                 |
+| Uncommitted changes      | None                                                                                                                                                                                |
+| Latest successful checks | CI `responsive.yml`: 150/150 page × viewport + 6 interactions; all CI jobs green; prod public pages 18/18; prod n8n E2E (WF-01 claim → Resend → SENT, retry with WF-01 down, auth)  |
+| Outstanding failures     | None in CI. Locally, a DB suite occasionally fails at setup under memory pressure and passes on rerun.                                                                              |
+| Deployment               | **Live**: web https://naqsh-sand.vercel.app, API https://naqsh-api-production.up.railway.app (0.1 vCPU / 300 MB cap)                                                                |
+| n8n workflows            | WF-01..04 **active**, identical to source (`docs/notifications-integration.md` §9, incident record 2026-11-17); email limited to the Resend owner inbox until EX-08                 |
+| Next exact action        | D2 web screen (`/legacy`); AI1 foundation (disabled until EX-13/EX-18); owner: cross-browser T-05 check and live signup journey                                                     |
+| Local machine notes      | Native PG via `pnpm dev:postgres start`; DB tests through a node wrapper that loads `.env` without printing it; run heavy jobs one at a time                                        |
 
 ## 1. Phases
 
@@ -117,3 +117,4 @@ Read this first after an interruption. Updated at every milestone.
 | 2026-11-17 | E2 merged (#15, `299b8bf`). Checkpoint: Group 2 complete except C1/C2 (OD-1) and D2.                                                                                              |
 | 2026-11-17 | Railway billing verified paid; live n8n found in `friendly-clarity`; OD-4 resolved (ADR-N1-01). N1 implemented; DB sessions pinned to UTC (adapter offset bug).                   |
 | 2026-11-17 | n8n recovery: #28 (WF-01 acknowledges recipient-less events; API heap 128 MB), #29 (glibc arena limits after Argon2 sign-ins ratcheted RSS to the 300 MB cap). Prod E2E verified. |
+| 2026-11-18 | Responsive UI repair (#31): CI responsive check on a job-local stack; shared fixes (header, tables, select, dialog, drawer, auth heading).                                        |
