@@ -101,6 +101,7 @@ Every endpoint has an owner phase and an access rule. Permission checks are laye
 | POST | `/api/delegations/{delegationId}/reject` | C2 | delegations | `delegations.approve` | yes | `RejectDelegationRequest` | `DelegationDto` | Reject with a reason |
 | POST | `/api/delegations/{delegationId}/end` | C2 | delegations | `delegations.end_early` | yes | `EndDelegationRequest` | `DelegationDto` | End early with a reason (D-20) |
 | GET | `/api/delegations/{delegationId}/document` | C2 | delegations | `delegations.read` |  |  |  | The signed delegation document (parties, SM, Auditor; audited) |
+| GET | `/api/delegations/candidates` | C2 | delegations | `delegations.request` |  |  | `LookupResponse` | Active users who can be named as delegate (or delegator, for an Admin) |
 | GET | `/api/audit-logs` | D1 | audit | `audit.read` |  | `AuditQuery` | `AuditLogPage` | Query the audit log |
 | POST | `/api/audit-logs/verify` | D1 | audit | `audit.verify` |  |  | `AuditVerifyResponse` | Verify the hash chain |
 | POST | `/api/audit-logs/export` | D1 | audit | `audit.export` | yes | `AuditExportRequest` | `AuditExportResponse` | Protected CSV export with manifest (D-37) |
@@ -133,7 +134,7 @@ Every endpoint has an owner phase and an access rule. Permission checks are laye
 | POST | `/integrations/v1/ai/runs/{runId}/result` | AI1 | ai-support | n8n key, scope `ai:runs` |  | `FinishAiRunRequest` |  | Record a run outcome (numbers only, no text) |
 | POST | `/integrations/v1/ai/suggestions` | AI1 | ai-support | n8n key, scope `ai:suggestions` |  | `RecordAiSuggestionRequest` | `RecordAiSuggestionResponse` | Store a schema-valid suggestion (invalid output is not stored) |
 
-Total: 111 endpoints. AI endpoints are added in AI1.
+Total: 112 endpoints. AI endpoints are added in AI1.
 
 ## Permission catalog (eight roles, §4.2, §8.2)
 

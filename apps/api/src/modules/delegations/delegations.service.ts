@@ -349,7 +349,18 @@ export const decideDelegation = async (
         row.projects.map((p) => p.projectId),
       );
       const validation = validateDelegation({
-        delegation: { ...factsOf(row), hasSignedDocument: true },
+        // The proposal schema is strict: the facts without `status`, plus the document flag.
+        delegation: {
+          id: row.id,
+          delegatorId: row.delegatorId,
+          delegateId: row.delegateId,
+          authority: row.authority,
+          projectIds: row.projects.map((p) => p.projectId),
+          maxAmount: row.maxAmount?.toFixed(2) ?? null,
+          startsAt: row.startsAt.toISOString(),
+          endsAt: row.endsAt.toISOString(),
+          hasSignedDocument: true,
+        },
         existing: await existingFacts(tx, row.authority),
         settings,
       });
