@@ -5,6 +5,7 @@ import {
   type ObjectStorage,
   type RouteImplementation,
 } from '../core/index.js';
+import { createAiIntegrationRoutes, createAiRoutes } from './ai-support/index.js';
 import { buildDirectUploadRouter, createAttachmentRoutes } from './attachments/index.js';
 import { createAuditRoutes } from './audit/index.js';
 import {
@@ -38,11 +39,12 @@ export const buildModuleRoutes = (
   ...createReportRoutes(core),
   ...createNotificationRoutes(core),
   ...createLegacyRoutes(core),
+  ...createAiRoutes(core),
 ];
 
-/** The n8n integration API (N1), mounted by app.ts at /integrations/v1. */
+/** The n8n integration API (N1; AI1 records), mounted by app.ts at /integrations/v1. */
 export const buildIntegrationApi = (core: CoreDeps) =>
-  buildIntegrationRouter(core, createIntegrationRoutes());
+  buildIntegrationRouter(core, [...createIntegrationRoutes(), ...createAiIntegrationRoutes()]);
 
 /** §14.4 direct upload path (T-05 fallback), mounted by app.ts at /uploads/v1. */
 export const buildDirectUploads = (core: CoreDeps, storage?: ObjectStorage) =>

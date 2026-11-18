@@ -71,6 +71,7 @@ export const setupCoreDatabase = async (): Promise<CoreTestEnv> => {
     SCHEDULER_ENABLED: false,
     BACKUP_IN_PROCESS: false,
     LEGACY_EVIDENCE_ENABLED: false,
+    AI_CAPABILITIES_RELEASED: false,
     DEMO_OPEN_SIGNUP: false,
     DEMO_SIGNUP_ROLES: [],
     APP_ORIGINS: [APP_ORIGIN],

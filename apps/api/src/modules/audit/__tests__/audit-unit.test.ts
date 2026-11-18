@@ -26,6 +26,8 @@ describe('scenario 18: the Auditor changes nothing', () => {
       .filter((e) => e.access.kind === 'session')
       .map((e) => `${e.method} ${e.path}`);
     expect(sessionWrites.sort()).toEqual([
+      // AI1: a read-only assistant token for the caller (refused while ASSIST is unavailable).
+      'POST /api/ai/assistant/token',
       'POST /api/auth/logout',
       'POST /api/auth/reauth',
       'POST /api/notifications/{notificationId}/read',

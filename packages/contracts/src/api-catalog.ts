@@ -4,12 +4,12 @@
 // One entry per MVP endpoint: owner phase, module, access rule and the contracts it uses.
 // docs/api-catalog.md is generated from this file (a test fails when they differ).
 // The authorization tests of I2 are generated from this table (§21.1).
-// AI endpoints (/api/ai/*, /integrations/v1/ai/*) are added in AI1 with their own scopes.
+// AI endpoints (/api/ai/*, /integrations/v1/ai/*) come from AI1 with their own scopes (ai:*).
 import type { IntegrationScope } from './integration.js';
 import type { Permission } from './permissions.js';
 
 export type Phase =
-  'F2' | 'F3' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' | 'D1' | 'D2' | 'E2' | 'N1' | 'N2';
+  'F2' | 'F3' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' | 'D1' | 'D2' | 'E2' | 'N1' | 'N2' | 'AI1';
 
 export type Access =
   /** No session (rate-limited, uniform responses where §14.2 requires them). */
@@ -1003,6 +1003,75 @@ export const API_CATALOG: readonly Endpoint[] = [
     summary: 'Record a workflow failure from WF-04',
     request: 'WorkflowFailureRequest',
     response: 'WorkflowFailureResponse',
+  },
+
+  // AI support (AI1, §13.2). The backend never calls a model and these never change business data:
+  // switches and caps (Admin), the assistant token, and run/suggestion records from n8n.
+  {
+    method: 'GET',
+    path: '/api/ai/settings',
+    owner: 'AI1',
+    module: 'ai-support',
+    access: p('ai.manage_capabilities'),
+    summary: 'AI capability switches, caps and usage',
+    response: 'AiSettingsResponse',
+  },
+  {
+    method: 'PATCH',
+    path: '/api/ai/settings/{capability}',
+    owner: 'AI1',
+    module: 'ai-support',
+    access: p('ai.manage_capabilities'),
+    summary: 'Change an AI capability switch or cap (audited)',
+    request: 'UpdateAiSettingRequest',
+    response: 'AiSettingDto',
+  },
+  {
+    method: 'POST',
+    path: '/api/ai/assistant/token',
+    owner: 'AI1',
+    module: 'ai-support',
+    access: session,
+    summary: 'Short-lived read-only assistant token (403 while ASSIST is unavailable)',
+    response: 'AssistantTokenResponse',
+  },
+  {
+    method: 'GET',
+    path: '/integrations/v1/ai/capabilities/{capability}',
+    owner: 'AI1',
+    module: 'ai-support',
+    access: integration('ai:runs'),
+    summary: 'Whether a capability may run now (budget controller)',
+    response: 'AiCapabilityStatusResponse',
+  },
+  {
+    method: 'POST',
+    path: '/integrations/v1/ai/runs',
+    owner: 'AI1',
+    module: 'ai-support',
+    access: integration('ai:runs'),
+    summary: 'Reserve a run before calling the model (403 when unavailable)',
+    request: 'StartAiRunRequest',
+    response: 'StartAiRunResponse',
+  },
+  {
+    method: 'POST',
+    path: '/integrations/v1/ai/runs/{runId}/result',
+    owner: 'AI1',
+    module: 'ai-support',
+    access: integration('ai:runs'),
+    summary: 'Record a run outcome (numbers only, no text)',
+    request: 'FinishAiRunRequest',
+  },
+  {
+    method: 'POST',
+    path: '/integrations/v1/ai/suggestions',
+    owner: 'AI1',
+    module: 'ai-support',
+    access: integration('ai:suggestions'),
+    summary: 'Store a schema-valid suggestion (invalid output is not stored)',
+    request: 'RecordAiSuggestionRequest',
+    response: 'RecordAiSuggestionResponse',
   },
 ];
 

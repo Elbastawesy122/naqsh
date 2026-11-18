@@ -110,6 +110,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
       'settings.manage',
       'projects.manage',
       'integration.manage',
+      'ai.manage_capabilities',
     ],
     available: true,
     phase: 'A1',

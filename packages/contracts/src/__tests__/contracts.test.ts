@@ -204,7 +204,8 @@ describe('API catalog (§23.3)', () => {
   it.each(API_CATALOG.map((e) => [`${e.method} ${e.path}`, e] as const))(
     '%s has an owner, a known permission and existing contracts',
     (_key, endpoint) => {
-      expect(endpoint.owner).toMatch(/^[A-Z]\d$/);
+      // Roadmap phase ids: F2, B1, … and the AI phases (AI1, AG1, …).
+      expect(endpoint.owner).toMatch(/^([A-Z]|AI|AG)\d$/);
       expect(endpoint.module.length).toBeGreaterThan(0);
       if (endpoint.access.kind === 'permission') {
         expect(PERMISSION_NAMES).toContain(endpoint.access.permission);

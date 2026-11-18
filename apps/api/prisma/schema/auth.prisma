@@ -90,6 +90,10 @@ model User {
   importBatches         ImportBatch[]
   legacyReviewNotes     LegacyReviewNote[]
 
+  aiSettingsUpdated    AiSetting[]    @relation("AiSettingUpdatedBy")
+  aiRunsRequested      AiRun[]        @relation("AiRunRequestedBy")
+  aiSuggestionsDecided AiSuggestion[] @relation("AiSuggestionDecidedBy")
+
   @@map("users")
 }
 
