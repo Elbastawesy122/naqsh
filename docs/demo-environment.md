@@ -35,7 +35,11 @@ environment.** For this reason the EX-10 historical import (D2) is **not** loade
 ## Known limits in this release
 
 - Approval screens (C1) and delegations (C2) are still blocked by owner decision OD-1/A4. Approver
-  roles can sign in and see what their permissions allow, but there is no approval queue yet.
+  roles can sign in and see what their permissions allow, but there is no approval queue yet, so
+  requests stay in DRAFT. Requesters can attach quotations to their drafts.
+- Historical data (`/legacy`) shows that nothing was imported: the EX-10 file is real data and is
+  not loaded into a demo.
+- AI (`/admin/ai`) is visible to Admin with every capability off; it can't be enabled here (I5).
 - Email (invitations, resets, notifications) reaches only the Resend account owner's inbox until
   EX-08. Signup doesn't need email.
 
