@@ -72,7 +72,7 @@ export function DepartmentsPage() {
     <div className="grid gap-4">
       <h1 className="text-2xl font-bold">الأقسام</h1>
       <form
-        className="flex gap-2"
+        className="flex flex-wrap gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           if (name.trim() === '') return;
@@ -82,7 +82,7 @@ export function DepartmentsPage() {
       >
         <Input
           placeholder="اسم القسم"
-          className="w-64"
+          className="w-full sm:w-64"
           value={name}
           onChange={(event) => {
             setName(event.target.value);

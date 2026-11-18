@@ -209,7 +209,7 @@ export function DataTable<Row>({
       {pagination && pagination.total > 0 && (
         <nav
           aria-label="التنقل بين الصفحات"
-          className="flex items-center justify-between gap-2 text-sm"
+          className="flex flex-wrap items-center justify-between gap-2 text-sm"
         >
           <span className="text-muted-foreground">
             صفحة <bdi>{pagination.page}</bdi> من <bdi>{totalPages}</bdi> ·{' '}

@@ -253,11 +253,11 @@ export function UsersPage() {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">المستخدمون</h1>
-        <div className="flex gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           <Input
             placeholder="بحث بالاسم أو البريد"
             value={search}
-            className="w-64"
+            className="w-full sm:w-64"
             onChange={(event) => {
               setSearch(event.target.value);
               setPage(1);

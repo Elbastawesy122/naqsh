@@ -160,7 +160,8 @@ export function SignupFlow() {
                   <select
                     {...field}
                     data-testid="signup-role"
-                    className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    // w-full min-w-0: a native select is otherwise as wide as its longest option.
+                    className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm"
                     disabled={!options.data}
                   >
                     <option value="">— اختر الدور —</option>
