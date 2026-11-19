@@ -310,7 +310,8 @@ export function applyStepDecision(input: z.input<typeof DecisionInput>): CycleOu
     })),
     cycleStatus: 'ACTIVE',
     requestStatus: 'PENDING_APPROVAL',
-    nextStepOrder: next[0] ?? null,
+    // `later` is non-empty here, so the next stage has at least one step.
+    nextStepOrder: Math.min(...next),
     nextStepOrders: next,
   };
 }

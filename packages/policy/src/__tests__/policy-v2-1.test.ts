@@ -120,6 +120,22 @@ describe('joint executive tier 300,000 (CEO + Deputy CEO, one parallel stage)', 
     ]);
   });
 
+  it('steps without a stage (the pre-v2.1 shape) still run one at a time', () => {
+    const steps = buildCycleSteps([
+      { stepOrder: 1, requiredAuthority: 'PM' },
+      { stepOrder: 2, requiredAuthority: 'FINANCE' },
+    ]);
+    expect(steps).toEqual([
+      { stepOrder: 1, requiredAuthority: 'PM', status: 'PENDING' },
+      { stepOrder: 2, requiredAuthority: 'FINANCE', status: 'WAITING' },
+    ]);
+    const first = applyStepDecision({ steps, decision: 'APPROVED' });
+    expect(first.nextStepOrders).toEqual([2]);
+    expect(applyStepDecision({ steps: first.steps, decision: 'APPROVED' }).cycleStatus).toBe(
+      'APPROVED',
+    );
+  });
+
   it('refuses to decide a step that is not pending (no skipping)', () => {
     expect(() => approve(joint(), 3)).toThrow(RangeError);
   });

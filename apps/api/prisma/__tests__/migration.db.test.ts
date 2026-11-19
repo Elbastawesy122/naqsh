@@ -292,7 +292,20 @@ describe('approval constraints (§15.2, §15.3)', () => {
     await expectSqlError(
       () =>
         sql.query(
-          "INSERT INTO approval_steps (cycle_id, step_order, required_authority) VALUES ($1, 1, 'PM')",
+          "INSERT INTO approval_steps (cycle_id, step_order, stage, required_authority) VALUES ($1, 1, 1, 'FINANCE')",
+          [cycle.id],
+        ),
+      UNIQUE_VIOLATION,
+    );
+  });
+
+  it('policy v2.1: an authority appears at most once per cycle (OD-1 add-only guard)', async () => {
+    const { request } = await arrangeRequest();
+    const cycle = await make.approvalCycle({ requestId: request.id, chain: ['PM'] });
+    await expectSqlError(
+      () =>
+        sql.query(
+          "INSERT INTO approval_steps (cycle_id, step_order, stage, required_authority) VALUES ($1, 2, 2, 'PM')",
           [cycle.id],
         ),
       UNIQUE_VIOLATION,
