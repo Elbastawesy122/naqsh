@@ -447,7 +447,8 @@ describe('review flags (§5.4)', () => {
     const ids: string[] = [];
     for (const [description, unitPrice] of [
       ['أسمنت بورتلاندي مقاوم', '1000.00'],
-      ['خدمات تركيب زجاج واجهات', '7000.00'],
+      // Below the v2.1 Finance threshold (7,500) together, so no split crossing applies.
+      ['خدمات تركيب زجاج واجهات', '6000.00'],
     ] as const) {
       const row = await env.make.purchaseRequest({
         requesterId: w.requester.id,

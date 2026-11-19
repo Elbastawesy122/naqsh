@@ -36,10 +36,12 @@ export const STEP_LABELS: Readonly<Record<Authority, string>> = {
   PM: 'مدير المشروع',
   FINANCE: 'المدير المالي',
   CEO: 'الرئيس التنفيذي',
+  DEPUTY_CEO: 'نائب الرئيس التنفيذي',
 };
 const PRINCIPAL_ROLE: Readonly<Record<Exclude<Authority, 'PM'>, Role>> = {
   FINANCE: 'FINANCE_MANAGER',
   CEO: 'CEO',
+  DEPUTY_CEO: 'DEPUTY_CEO',
 };
 
 export interface FollowUpDeps {

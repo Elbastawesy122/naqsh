@@ -3,7 +3,7 @@
 // Decisions (documented in apps/web/README.md):
 // - Locale ar-SA with Latin digits (`nu-latn`) and the Gregorian calendar (`ca-gregory`): ar-SA
 //   defaults to the Umm al-Qura calendar, and request data, Excel history and policy thresholds
-//   (10,000 / 50,000) are all Gregorian with Western digits.
+//   (7,500 / 50,000 / 300,000) are all Gregorian with Western digits.
 // - Time zone Asia/Riyadh for every displayed timestamp (the API returns UTC "Z").
 // - Money stays a decimal string end to end (F1 `Money`, numeric(14,2), SAR only). It is never
 //   converted to a float: the integer part is grouped through BigInt.

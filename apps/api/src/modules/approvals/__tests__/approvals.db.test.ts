@@ -613,3 +613,201 @@ describe('OD-6: retention review, legal hold and disposal decision', () => {
     ]);
   });
 });
+
+describe('policy v2.1: Finance threshold 7,500 (submission builds the chain)', () => {
+  it.each([
+    ['7499.99', ['PM']],
+    ['7500.00', ['PM', 'FINANCE']],
+    ['7500.01', ['PM', 'FINANCE']],
+  ])('%s SAR → %j', async (unitPrice, chain) => {
+    const w = await world({ unitPrice });
+    expect((await submit(w.requester, w.pr.requestNo)).status).toBe(200);
+    const cycle = await env.db.approvalCycle.findFirstOrThrow({
+      where: { requestId: w.pr.id },
+      include: { steps: { orderBy: { stepOrder: 'asc' } } },
+    });
+    expect(cycle.policyVersion).toBe('2.1');
+    expect(cycle.steps.map((s) => s.requiredAuthority)).toEqual(chain);
+  });
+});
+
+describe('policy v2.1: joint CEO + Deputy CEO approval from 300,000', () => {
+  type Auth = 'CEO' | 'DEPUTY_CEO';
+  const stepFor = (requestNo: string, authority: Auth) =>
+    env.db.approvalStep.findFirstOrThrow({
+      where: { requiredAuthority: authority, cycle: { status: 'ACTIVE', request: { requestNo } } },
+    });
+  const decideOn = async (
+    who: Person,
+    requestNo: string,
+    authority: Auth,
+    body: Record<string, unknown>,
+  ) => {
+    const step = await stepFor(requestNo, authority);
+    return request(app)
+      .post(`/api/approvals/steps/${step.id}/decision`)
+      .set(who.headers)
+      .send({ version: (await current(requestNo)).version, ...body });
+  };
+  /** A 300,000 request approved by PM and Finance: both executive steps pending. */
+  const atExecutives = async () => {
+    const w = await world({ unitPrice: '300000.00' });
+    const fm = await person(['FINANCE_MANAGER']);
+    await submit(w.requester, w.pr.requestNo);
+    expect((await decide(w.pm, w.pr.requestNo, { decision: 'APPROVED' })).status).toBe(200);
+    expect((await decide(fm, w.pr.requestNo, { decision: 'APPROVED' })).status).toBe(200);
+    return w;
+  };
+  const sign = (who: Person, fields: Record<string, string>) => {
+    let r = request(app).post('/api/delegations').set(who.headers);
+    for (const [k, v] of Object.entries(fields)) r = r.field(k, v);
+    return r.attach('file', pdf(), 'تفويض.pdf');
+  };
+
+  it('299,999.99 has no Deputy CEO step; 300,000.00 and 300,000.01 have both, in one stage', async () => {
+    const cases: [string, boolean][] = [
+      ['299999.99', false],
+      ['300000.00', true],
+      ['300000.01', true],
+    ];
+    for (const [unitPrice, hasDeputy] of cases) {
+      const w = await world({ unitPrice });
+      await submit(w.requester, w.pr.requestNo);
+      const steps = await env.db.approvalStep.findMany({
+        where: { cycle: { requestId: w.pr.id } },
+      });
+      expect(steps.some((s) => s.requiredAuthority === 'DEPUTY_CEO')).toBe(hasDeputy);
+      if (hasDeputy) {
+        const ceo = steps.find((s) => s.requiredAuthority === 'CEO');
+        const dep = steps.find((s) => s.requiredAuthority === 'DEPUTY_CEO');
+        expect(ceo?.stage).toBe(dep?.stage);
+      }
+    }
+  });
+
+  it.each<[string, Auth, Auth]>([
+    ['CEO first', 'CEO', 'DEPUTY_CEO'],
+    ['Deputy CEO first', 'DEPUTY_CEO', 'CEO'],
+  ])(
+    '%s: one approval alone is insufficient; two distinct people complete it',
+    async (_l, a, b) => {
+      const w = await atExecutives();
+      const ceo = await person(['CEO']);
+      const deputy = await person(['DEPUTY_CEO']);
+      const who = (auth: Auth) => (auth === 'CEO' ? ceo : deputy);
+      const steps = await env.db.approvalStep.findMany({
+        where: { cycle: { requestId: w.pr.id }, requiredAuthority: { in: ['CEO', 'DEPUTY_CEO'] } },
+      });
+      expect(steps.every((s) => s.status === 'PENDING')).toBe(true);
+      expect((await decideOn(who(a), w.pr.requestNo, a, { decision: 'APPROVED' })).status).toBe(
+        200,
+      );
+      expect((await current(w.pr.requestNo)).status).toBe('PENDING_APPROVAL');
+      expect((await decideOn(who(b), w.pr.requestNo, b, { decision: 'APPROVED' })).status).toBe(
+        200,
+      );
+      expect((await current(w.pr.requestNo)).status).toBe('APPROVED');
+      const audit = await env.db.auditLog.findMany({
+        where: { action: 'approval.step_approved', entityId: { in: steps.map((s) => s.id) } },
+      });
+      expect(new Set(audit.map((x) => x.actorUserId))).toEqual(new Set([ceo.id, deputy.id]));
+    },
+  );
+
+  it('the same person can never satisfy both: a holder of both roles is refused the second step', async () => {
+    const w = await atExecutives();
+    const both = await person(['CEO', 'DEPUTY_CEO']);
+    expect((await decideOn(both, w.pr.requestNo, 'CEO', { decision: 'APPROVED' })).status).toBe(
+      200,
+    );
+    const second = await decideOn(both, w.pr.requestNo, 'DEPUTY_CEO', { decision: 'APPROVED' });
+    expect(second.status).toBe(422);
+    expect((await current(w.pr.requestNo)).status).toBe('PENDING_APPROVAL');
+  });
+
+  it('delegation cannot bypass it, and the Deputy CEO approval is not delegable', async () => {
+    const w = await atExecutives();
+    const ceo = await person(['CEO']);
+    const deputy = await person(['DEPUTY_CEO']);
+    const sm = await person(['SENIOR_MANAGEMENT']);
+    const window = {
+      startsAt: new Date(Date.now() - 60_000).toISOString(),
+      endsAt: new Date(Date.now() + 86_400_000).toISOString(),
+    };
+    // Isolation: no other approved CEO delegation may overlap this one (§7.5).
+    await env.db.delegation.updateMany({
+      where: { authority: 'CEO', status: 'APPROVED' },
+      data: {
+        status: 'ENDED_EARLY',
+        endedEarlyAt: new Date(),
+        endedEarlyById: sm.id,
+        endedEarlyReason: 'test isolation',
+      },
+    });
+    const d = await sign(ceo, { delegateId: deputy.id, authority: 'CEO', ...window });
+    expect(d.status).toBe(201);
+    const id = (d.body as { id: string }).id;
+    expect((await request(app).post(`/api/delegations/${id}/approve`).set(sm.headers)).status).toBe(
+      200,
+    );
+    expect(
+      (await decideOn(deputy, w.pr.requestNo, 'DEPUTY_CEO', { decision: 'APPROVED' })).status,
+    ).toBe(200);
+    const bypass = await decideOn(deputy, w.pr.requestNo, 'CEO', { decision: 'APPROVED' });
+    expect(bypass.status).toBe(422);
+    expect((await current(w.pr.requestNo)).status).toBe('PENDING_APPROVAL');
+    const notDelegable = await sign(deputy, {
+      delegateId: ceo.id,
+      authority: 'DEPUTY_CEO',
+      ...window,
+    });
+    expect([400, 403]).toContain(notDelegable.status);
+  });
+
+  it('a rejection by either executive rejects the request; a stale version is refused (409)', async () => {
+    const w = await atExecutives();
+    const ceo = await person(['CEO']);
+    const deputy = await person(['DEPUTY_CEO']);
+    const step = await stepFor(w.pr.requestNo, 'CEO');
+    const stale = await request(app)
+      .post(`/api/approvals/steps/${step.id}/decision`)
+      .set(ceo.headers)
+      .send({ version: (await current(w.pr.requestNo)).version - 1, decision: 'APPROVED' });
+    expect(stale.status).toBe(409);
+    const rejected = await decideOn(deputy, w.pr.requestNo, 'DEPUTY_CEO', {
+      decision: 'REJECTED',
+      comment: 'غير مبرر',
+    });
+    expect(rejected.status).toBe(200);
+    expect((await current(w.pr.requestNo)).status).toBe('REJECTED');
+    expect((await env.db.approvalStep.findUniqueOrThrow({ where: { id: step.id } })).status).toBe(
+      'CLOSED',
+    );
+  });
+
+  it('OD-1 with the joint tier: a correction adds and removes nothing; both executives still required', async () => {
+    const w = await world({ unitPrice: '300000.00', budgetExceeded: false });
+    await person(['FINANCE_MANAGER']);
+    await submit(w.requester, w.pr.requestNo);
+    const r = await decide(w.pm, w.pr.requestNo, {
+      decision: 'APPROVED',
+      budgetExceededCorrection: true,
+    });
+    expect(r.status).toBe(200);
+    const steps = (r.body as { steps: { requiredAuthority: string; addedByCorrection: boolean }[] })
+      .steps;
+    expect(steps.map((s) => s.requiredAuthority)).toEqual(['PM', 'FINANCE', 'CEO', 'DEPUTY_CEO']);
+    expect(steps.some((s) => s.addedByCorrection)).toBe(false);
+  });
+
+  it('OD-1 below 7,500: a correction adds Finance and CEO, never a Deputy CEO step', async () => {
+    const w = await world({ unitPrice: '5000.00', budgetExceeded: false });
+    await submit(w.requester, w.pr.requestNo);
+    const r = await decide(w.pm, w.pr.requestNo, {
+      decision: 'APPROVED',
+      budgetExceededCorrection: true,
+    });
+    const steps = (r.body as { steps: { requiredAuthority: string }[] }).steps;
+    expect(steps.map((s) => s.requiredAuthority)).toEqual(['PM', 'FINANCE', 'CEO']);
+  });
+});

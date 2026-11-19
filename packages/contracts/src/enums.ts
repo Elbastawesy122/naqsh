@@ -28,7 +28,8 @@ export const ENUMS = {
   ReviewFlagType: values('POSSIBLE_SPLIT', 'POSSIBLE_DUPLICATE', 'POSSIBLE_RELATED'),
   ReviewFlagScore: values('HIGH', 'MEDIUM'),
   ReviewFlagStatus: values('OPEN', 'NO_ISSUE', 'FOLLOW_UP'),
-  Authority: values('PM', 'FINANCE', 'CEO'),
+  // DEPUTY_CEO (policy v2.1): the second, independent executive approval from 300,000 SAR.
+  Authority: values('PM', 'FINANCE', 'CEO', 'DEPUTY_CEO'),
   CycleStatus: values('ACTIVE', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'CANCELLED'),
   StepStatus: values('WAITING', 'PENDING', 'APPROVED', 'REJECTED', 'CLOSED'),
   ApprovalDecision: values('APPROVED', 'REJECTED'),

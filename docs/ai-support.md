@@ -1,5 +1,11 @@
 # AI support foundation (AI1)
 
+> **AI implementation is deferred. AI capabilities are not live in Production and are marked Coming
+> Soon until a separate explicit activation task is approved.** (Owner, 2026-11-19.) The AI1 foundation
+> is deployed with every capability off and the release gate closed; `/admin/ai` shows "قريبًا" and offers
+> no control that could enable anything. The AG1–AG4 work (PR #39) is paused as a draft and is not merged
+> or deployed; no provider key is configured and no AI workflow exists in n8n.
+
 | Item        | Value                                                                                           |
 | ----------- | ----------------------------------------------------------------------------------------------- |
 | Phase       | AI1 (Release 2). Dependencies N1, B2: met                                                       |

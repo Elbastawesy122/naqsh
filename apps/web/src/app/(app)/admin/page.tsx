@@ -5,6 +5,7 @@
 import { permissionsOf, type Permission } from '@naqsh/contracts';
 import Link from 'next/link';
 
+import { ComingSoonBadge } from '@/components/shared/coming-soon-badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSession } from '@/lib/query/use-session';
 
@@ -13,6 +14,7 @@ const AREAS: readonly {
   title: string;
   description: string;
   permission: Permission;
+  comingSoon?: boolean;
 }[] = [
   {
     href: '/admin/users',
@@ -47,8 +49,9 @@ const AREAS: readonly {
   {
     href: '/admin/ai',
     title: 'الذكاء الاصطناعي',
-    description: 'مفاتيح القدرات وسقوفها والاستهلاك (كلها معطلة حتى اعتماد الإطلاق).',
+    description: 'ميزات الذكاء الاصطناعي مخطط لها وغير متاحة حاليًا.',
     permission: 'ai.manage_capabilities',
+    comingSoon: true,
   },
 ];
 
@@ -62,7 +65,10 @@ export default function AdminPage() {
           <Link key={area.href} href={area.href}>
             <Card className="h-full transition-colors hover:bg-accent">
               <CardHeader>
-                <CardTitle>{area.title}</CardTitle>
+                <CardTitle className="flex flex-wrap items-center gap-2">
+                  {area.title}
+                  {area.comingSoon ? <ComingSoonBadge /> : null}
+                </CardTitle>
                 <CardDescription>{area.description}</CardDescription>
               </CardHeader>
             </Card>

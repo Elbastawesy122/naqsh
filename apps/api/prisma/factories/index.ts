@@ -160,6 +160,7 @@ export const createFactories = (db: PrismaClient) => {
         steps: {
           create: options.chain.map((authority, index) => ({
             stepOrder: index + 1,
+            stage: index + 1,
             requiredAuthority: authority,
             status: index === 0 ? 'PENDING' : 'WAITING',
             assignedAt: index === 0 ? new Date() : null,

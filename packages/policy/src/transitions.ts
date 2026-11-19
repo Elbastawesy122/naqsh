@@ -193,16 +193,22 @@ export interface CycleStep {
   stepOrder: number;
   requiredAuthority: Authority;
   status: StepState;
+  /** Parallel stage (policy v2.1 joint executive stage). Absent = its own stage (sequential). */
+  stage?: number;
 }
 
-/** Steps of a new cycle: the first is PENDING, the rest WAITING (statuses of F1). */
+const stageOf = (s: { stepOrder: number; stage?: number | undefined }) => s.stage ?? s.stepOrder;
+
+/** Steps of a new cycle: every step of the first stage is PENDING, the rest WAITING (F1 statuses). */
 export function buildCycleSteps(
-  chain: readonly Pick<ChainStep, 'stepOrder' | 'requiredAuthority'>[],
+  chain: readonly (Pick<ChainStep, 'stepOrder' | 'requiredAuthority'> & { stage?: number })[],
 ): CycleStep[] {
-  return chain.map((s, i) => ({
+  const first = Math.min(...chain.map(stageOf));
+  return chain.map((s) => ({
     stepOrder: s.stepOrder,
     requiredAuthority: s.requiredAuthority,
-    status: i === 0 ? 'PENDING' : 'WAITING',
+    status: stageOf(s) === first ? 'PENDING' : 'WAITING',
+    ...(s.stage === undefined ? {} : { stage: s.stage }),
   }));
 }
 
@@ -212,6 +218,7 @@ const StepsSchema = z
       stepOrder: z.number().int().min(1),
       requiredAuthority: Authority,
       status: StepStatus,
+      stage: z.number().int().min(1).optional(),
     }),
   )
   .min(1);
@@ -219,50 +226,93 @@ const StepsSchema = z
 const DecisionInput = z.strictObject({
   steps: StepsSchema,
   decision: z.enum(['APPROVED', 'REJECTED']),
+  /** The step being decided; default: the first PENDING step (sequential chains). */
+  stepOrder: z.number().int().min(1).optional(),
 });
 
 export interface CycleOutcome {
   steps: CycleStep[];
   cycleStatus: 'ACTIVE' | 'APPROVED' | 'REJECTED';
   requestStatus: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
-  /** The step that becomes PENDING next, or null when the cycle closed. */
+  /** The first step that becomes PENDING next, or null when nothing new starts. */
   nextStepOrder: number | null;
+  /** Every step that becomes PENDING now (several when the next stage is parallel). */
+  nextStepOrders: number[];
 }
 
 /**
- * Applies a permitted decision to the current PENDING step. Approval moves to the next step in
- * order; the last approval closes the cycle and approves the request. A rejection closes the cycle,
- * closes the waiting steps and rejects the request. Steps are never skipped.
+ * Applies a permitted decision to a PENDING step. An approval completes the step; the stage completes
+ * when all its steps are approved, and then every step of the next stage becomes PENDING. The last
+ * stage closes the cycle and approves the request. While another step of the same stage is still
+ * pending (joint approval), the cycle stays ACTIVE. A rejection closes the cycle, closes every open
+ * step and rejects the request. Steps are never skipped.
  */
 export function applyStepDecision(input: z.input<typeof DecisionInput>): CycleOutcome {
-  const { steps, decision } = parseInput('applyStepDecision', DecisionInput, input);
+  const { steps, decision, stepOrder } = parseInput('applyStepDecision', DecisionInput, input);
   const ordered = [...steps].sort((a, b) => a.stepOrder - b.stepOrder);
-  const current = ordered.findIndex((s) => s.status === 'PENDING');
-  if (current === -1) {
-    throw new RangeError('applyStepDecision: the cycle has no PENDING step');
+  const current = ordered.findIndex((s) =>
+    stepOrder === undefined ? s.status === 'PENDING' : s.stepOrder === stepOrder,
+  );
+  const decided = ordered[current];
+  if (decided?.status !== 'PENDING') {
+    throw new RangeError('applyStepDecision: the decided step is not PENDING');
   }
 
   if (decision === 'REJECTED') {
     return {
       steps: ordered.map((s, i) => ({
         ...s,
-        status: i === current ? 'REJECTED' : s.status === 'WAITING' ? 'CLOSED' : s.status,
+        status:
+          i === current
+            ? 'REJECTED'
+            : s.status === 'WAITING' || s.status === 'PENDING'
+              ? 'CLOSED'
+              : s.status,
       })),
       cycleStatus: 'REJECTED',
       requestStatus: 'REJECTED',
       nextStepOrder: null,
+      nextStepOrders: [],
     };
   }
 
-  const next = ordered[current + 1];
+  const after = ordered.map((s, i) => ({
+    ...s,
+    status: i === current ? ('APPROVED' as const) : s.status,
+  }));
+  const stage = stageOf(decided);
+  const stageDone = after.filter((s) => stageOf(s) === stage).every((s) => s.status === 'APPROVED');
+  if (!stageDone) {
+    return {
+      steps: after,
+      cycleStatus: 'ACTIVE',
+      requestStatus: 'PENDING_APPROVAL',
+      nextStepOrder: null,
+      nextStepOrders: [],
+    };
+  }
+  const later = after.filter((s) => stageOf(s) > stage);
+  if (later.length === 0) {
+    return {
+      steps: after,
+      cycleStatus: 'APPROVED',
+      requestStatus: 'APPROVED',
+      nextStepOrder: null,
+      nextStepOrders: [],
+    };
+  }
+  const nextStage = Math.min(...later.map(stageOf));
+  const next = after.filter((s) => stageOf(s) === nextStage).map((s) => s.stepOrder);
   return {
-    steps: ordered.map((s, i) => ({
+    steps: after.map((s) => ({
       ...s,
-      status: i === current ? 'APPROVED' : i === current + 1 ? 'PENDING' : s.status,
+      status: next.includes(s.stepOrder) ? ('PENDING' as const) : s.status,
     })),
-    cycleStatus: next === undefined ? 'APPROVED' : 'ACTIVE',
-    requestStatus: next === undefined ? 'APPROVED' : 'PENDING_APPROVAL',
-    nextStepOrder: next === undefined ? null : next.stepOrder,
+    cycleStatus: 'ACTIVE',
+    requestStatus: 'PENDING_APPROVAL',
+    // `later` is non-empty here, so the next stage has at least one step.
+    nextStepOrder: Math.min(...next),
+    nextStepOrders: next,
   };
 }
 

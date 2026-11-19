@@ -48,6 +48,7 @@ export const STEP_LABELS: Readonly<Record<Authority, string>> = {
   PM: 'مدير المشروع',
   FINANCE: 'المدير المالي',
   CEO: 'الرئيس التنفيذي',
+  DEPUTY_CEO: 'نائب الرئيس التنفيذي',
 };
 
 export interface ApprovalDeps {
@@ -80,7 +81,9 @@ const principalsFor = async (
     });
     return pm ? [pm.id] : [];
   }
-  const role = authority === 'FINANCE' ? 'FINANCE_MANAGER' : 'CEO';
+  // Policy v2.1: the DEPUTY_CEO step's principals are the Deputy CEO role holders.
+  const role =
+    authority === 'FINANCE' ? 'FINANCE_MANAGER' : authority === 'CEO' ? 'CEO' : 'DEPUTY_CEO';
   return (
     await tx.user.findMany({
       where: { status: 'ACTIVE', roles: { some: { role } } },
@@ -442,6 +445,7 @@ export const submitRequest = async (
         steps: {
           create: buildCycleSteps(chain.steps).map((s) => ({
             stepOrder: s.stepOrder,
+            stage: s.stage ?? s.stepOrder,
             requiredAuthority: s.requiredAuthority,
             status: 'WAITING' as const,
           })),
@@ -513,10 +517,11 @@ export const submitRequest = async (
         });
       }
     }
-    const first = cycle.steps[0];
-    if (!first) throw new Error('A cycle has at least the PM step');
+    const firstStage = Math.min(...cycle.steps.map((st) => st.stage));
     const fresh = await lockRequest(tx, { id: request.id });
-    await assignStep(deps, tx, fresh, first, amount, correlationId, now);
+    for (const st of cycle.steps.filter((x) => x.stage === firstStage)) {
+      await assignStep(deps, tx, fresh, st, amount, correlationId, now);
+    }
     return requestDto(tx, request.id);
   });
 
@@ -613,6 +618,30 @@ export const decideStep = async (
       );
     }
 
+    // Policy v2.1 joint executive stage: the CEO step and the Deputy CEO step need two different
+    // people. Nobody who already decided (or was represented in) the other step of this stage may
+    // approve this one, as principal or through a delegation.
+    if (input.decision === 'APPROVED') {
+      const partners = cycle.steps.filter(
+        (other) =>
+          other.id !== step.id && other.stage === step.stage && other.status === 'APPROVED',
+      );
+      const mine = new Set([actor.userId, evaluation.actingForUserId].filter(Boolean));
+      const clash = partners.some(
+        (other) =>
+          (other.decidedById !== null && mine.has(other.decidedById)) ||
+          (other.actingForUserId !== null && mine.has(other.actingForUserId)),
+      );
+      if (clash) {
+        throw new AppError('RULE_VIOLATION', 'The joint approval needs two different people.', [
+          violation(
+            'decision',
+            'الاعتماد المشترك يتطلب شخصين مختلفين: لا يعتمد الشخص نفسه مرحلتي الرئيس التنفيذي ونائبه.',
+          ),
+        ]);
+      }
+    }
+
     // OD-1 (option B): ADD the steps the corrected answer requires; never remove one.
     const added: Authority[] = [];
     if (correctedUp) {
@@ -625,6 +654,7 @@ export const decideStep = async (
           data: {
             cycleId: cycle.id,
             stepOrder: order,
+            stage: required.stage,
             requiredAuthority: required.requiredAuthority,
             status: 'WAITING',
             addedByCorrection: true,
@@ -640,10 +670,12 @@ export const decideStep = async (
     const outcome = applyStepDecision({
       steps: steps.map((s) => ({
         stepOrder: s.stepOrder,
+        stage: s.stage,
         requiredAuthority: s.requiredAuthority,
         status: s.status,
       })),
       decision: input.decision,
+      stepOrder: step.stepOrder,
     });
 
     // Steps first (the cycle is still ACTIVE for the trigger), then the cycle, then the request.
@@ -732,11 +764,15 @@ export const decideStep = async (
       });
     }
 
-    if (outcome.nextStepOrder !== null) {
-      const nextStep = steps.find((s) => s.stepOrder === outcome.nextStepOrder);
-      if (!nextStep) throw new Error('next step missing');
+    if (outcome.nextStepOrders.length > 0) {
       const fresh = await lockRequest(tx, { id: request.id });
-      await assignStep(deps, tx, fresh, nextStep, amount, correlationId, now);
+      for (const order of outcome.nextStepOrders) {
+        const nextStep = steps.find((s) => s.stepOrder === order);
+        if (!nextStep) throw new Error('next step missing');
+        await assignStep(deps, tx, fresh, nextStep, amount, correlationId, now);
+      }
+    } else if (outcome.cycleStatus === 'ACTIVE') {
+      // Joint stage: the other executive approval is still pending; nothing to start or announce.
     } else if (outcome.requestStatus === 'APPROVED') {
       await notifyUsers(tx, [request.requesterId], {
         type: 'request.approved',
@@ -784,22 +820,25 @@ export const decideStep = async (
 
 const pendingApproverIds = async (tx: Tx, request: LockedRequest, now: Date) => {
   const cycle = await activeCycleOf(tx, request.id);
-  const pending = cycle?.steps.find((s) => s.status === 'PENDING');
-  if (!cycle || !pending) return [];
-  const eligible = determineEligibleApprovers(
-    await authorityContext(
-      tx,
-      {
-        requesterId: request.requesterId,
-        projectId: request.projectId,
-        primaryPmId: request.project.primaryPmId,
-        amount: money(cycle.amountSnapshot),
-        authority: pending.requiredAuthority,
-      },
-      now,
-    ),
-  );
-  return eligible.eligible.map((c) => c.userId);
+  if (!cycle) return [];
+  const ids = new Set<string>();
+  for (const pending of cycle.steps.filter((s) => s.status === 'PENDING')) {
+    const eligible = determineEligibleApprovers(
+      await authorityContext(
+        tx,
+        {
+          requesterId: request.requesterId,
+          projectId: request.projectId,
+          primaryPmId: request.project.primaryPmId,
+          amount: money(cycle.amountSnapshot),
+          authority: pending.requiredAuthority,
+        },
+        now,
+      ),
+    );
+    for (const c of eligible.eligible) ids.add(c.userId);
+  }
+  return [...ids];
 };
 
 const closeCycle = async (
@@ -1048,6 +1087,7 @@ const toCycleDto = (c: CycleRow): z.input<typeof ApprovalCycleDto> => ({
   steps: c.steps.map((s) => ({
     id: s.id,
     stepOrder: s.stepOrder,
+    stage: s.stage,
     requiredAuthority: s.requiredAuthority,
     status: s.status,
     decidedBy: s.decidedById,
