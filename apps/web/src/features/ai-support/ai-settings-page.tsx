@@ -134,17 +134,9 @@ export function AiSettingsPage() {
         </AlertDescription>
       </Alert>
       <p className="text-sm text-muted-foreground">
-        الذكاء الاصطناعي يقترح فقط ولا يعتمد ولا يغيّر أي بيانات. كل القدرات معطلة افتراضيًا، وكل
-        تغيير يتطلب سببًا وتأكيد الهوية ويُسجَّل في سجل التدقيق.
+        عند إتاحته مستقبلًا، يقترح الذكاء الاصطناعي فقط ولا يعتمد ولا يغيّر أي بيانات. القدرات أدناه
+        معطلة كلها.
       </p>
-      {settings.data && !settings.data.released ? (
-        <Alert data-testid="ai-not-released">
-          <AlertDescription>
-            لم يُعتمد إطلاق الذكاء الاصطناعي في هذه البيئة بعد: يلزم مراجعة شروط المزود (EX-13)
-            واعتماد السقف المالي الشهري (EX-18). يمكن تجهيز السقوف، ولا يمكن تفعيل أي قدرة.
-          </AlertDescription>
-        </Alert>
-      ) : null}
       <DataTable
         caption="قدرات الذكاء الاصطناعي"
         columns={columns}
