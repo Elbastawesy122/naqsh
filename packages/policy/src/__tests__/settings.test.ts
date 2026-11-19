@@ -23,8 +23,9 @@ import {
 } from '../settings.js';
 
 describe('policy version (CFG-01, §5.1, §16.3)', () => {
-  it('is FIN-POL-007 v2.0 with the 10,000 and 50,000 SAR thresholds', () => {
-    expect(ACTIVE_POLICY_VERSION).toBe(FIN_POL_007_V2_0);
+  it('keeps FIN-POL-007 v2.0 (10,000 / 50,000) for its cycles; the active version is v2.1', () => {
+    expect(ACTIVE_POLICY_VERSION).not.toBe(FIN_POL_007_V2_0);
+    expect(ACTIVE_POLICY_VERSION.version).toBe('2.1');
     expect(FIN_POL_007_V2_0).toEqual({
       code: 'FIN-POL-007',
       version: '2.0',

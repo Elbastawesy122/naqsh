@@ -86,6 +86,7 @@ describe('migrations on a clean database', () => {
       { migration_name: '0005_outbox_retry_since', finished: true },
       { migration_name: '0006_ai_support', finished: true },
       { migration_name: '0007_approvals_governance', finished: true },
+      { migration_name: '0008_policy_v2_1_joint_executive', finished: true },
     ]);
     const again = prisma(['migrate', 'deploy'], database.url);
     expect(again.status).toBe(0);

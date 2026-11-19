@@ -119,7 +119,10 @@ export function detectReviewFindings(input: ReviewDetectionInput): ReviewFinding
   // POSSIBLE_SPLIT: for each matrix threshold the request is under.
   const splitWindow = settings['CFG-08.split_window_days'];
   const crossingsByRelated = new Map<string, unknown[]>();
-  for (const threshold of [policy.thresholds.financeFrom, policy.thresholds.ceoFrom]) {
+  const thresholds = [policy.thresholds.financeFrom, policy.thresholds.ceoFrom];
+  // v2.1: the joint CEO + Deputy CEO tier is a matrix threshold too.
+  if (policy.thresholds.jointExecutiveFrom) thresholds.push(policy.thresholds.jointExecutiveFrom);
+  for (const threshold of thresholds) {
     const limit = toHalalas(threshold);
     if (amount >= limit) continue;
     const group = sameProjectAndSupplier

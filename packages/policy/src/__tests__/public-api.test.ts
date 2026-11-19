@@ -12,6 +12,7 @@ const RUNTIME_EXPORTS = [
   'DELEGATION_TRANSITIONS',
   'DelegationFacts',
   'FIN_POL_007_V2_0',
+  'FIN_POL_007_V2_1',
   'POLICY_VERSIONS',
   'PolicyInputError',
   'PolicyVersionSchema',

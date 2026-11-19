@@ -12,6 +12,7 @@ export { toHalalas, fromHalalas } from './money.js';
 export {
   ACTIVE_POLICY_VERSION,
   FIN_POL_007_V2_0,
+  FIN_POL_007_V2_1,
   POLICY_VERSIONS,
   PolicyVersionSchema,
   findPolicyVersion,

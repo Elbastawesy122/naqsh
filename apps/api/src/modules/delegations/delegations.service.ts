@@ -53,6 +53,7 @@ const AUTHORITY_LABELS: Readonly<Record<Authority, string>> = {
   PM: 'مدير المشروع',
   FINANCE: 'المدير المالي',
   CEO: 'الرئيس التنفيذي',
+  DEPUTY_CEO: 'نائب الرئيس التنفيذي',
 };
 
 const INCLUDE = { projects: { select: { projectId: true } } } as const;

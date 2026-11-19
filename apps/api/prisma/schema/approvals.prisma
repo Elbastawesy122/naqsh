@@ -5,6 +5,7 @@ enum Authority {
   PM
   FINANCE
   CEO
+  DEPUTY_CEO
 
   @@map("authority")
 }
@@ -75,6 +76,8 @@ model ApprovalStep {
   cycleId              String            @map("cycle_id") @db.Uuid
   stepOrder            Int               @map("step_order")
   requiredAuthority    Authority         @map("required_authority")
+  /// Parallel stage (policy v2.1): CEO and DEPUTY_CEO share the executive stage. Sequential = step_order.
+  stage                Int
   status               StepStatus        @default(WAITING)
   decidedById          String?           @map("decided_by") @db.Uuid
   actingForUserId      String?           @map("acting_for_user_id") @db.Uuid
@@ -97,6 +100,7 @@ model ApprovalStep {
   delegation Delegation?   @relation(fields: [delegationId], references: [id], onDelete: Restrict)
 
   @@unique([cycleId, stepOrder])
+  @@unique([cycleId, requiredAuthority])
   @@index([status, requiredAuthority])
   @@map("approval_steps")
 }

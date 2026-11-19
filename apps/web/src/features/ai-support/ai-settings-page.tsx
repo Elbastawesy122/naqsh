@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { z } from 'zod';
 
+import { ComingSoonBadge } from '@/components/shared/coming-soon-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -106,15 +107,16 @@ export function AiSettingsPage() {
       id: 'edit',
       header: <span className="sr-only">تعديل</span>,
       align: 'end',
+      // AI is deferred: no operational control is offered here until an activation task is approved.
       cell: (s) => (
         <Button
           size="sm"
           variant="outline"
-          onClick={() => {
-            setEditing(s);
-          }}
+          disabled
+          aria-label={`تعديل ${s.capability} غير متاح: قريبًا`}
+          data-testid="ai-edit-disabled"
         >
-          تعديل
+          قريبًا
         </Button>
       ),
     },
@@ -122,7 +124,15 @@ export function AiSettingsPage() {
 
   return (
     <div className="grid gap-4">
-      <h1 className="text-2xl font-bold">قدرات الذكاء الاصطناعي</h1>
+      <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold">
+        قدرات الذكاء الاصطناعي <ComingSoonBadge />
+      </h1>
+      <Alert data-testid="ai-deferred">
+        <AlertDescription>
+          ميزات الذكاء الاصطناعي قيد التخطيط وغير مفعّلة في هذا النظام. ستُتاح بعد اعتماد مهمة تفعيل
+          مستقلة. لا يمكن تفعيل أي قدرة من هنا حاليًا.
+        </AlertDescription>
+      </Alert>
       <p className="text-sm text-muted-foreground">
         الذكاء الاصطناعي يقترح فقط ولا يعتمد ولا يغيّر أي بيانات. كل القدرات معطلة افتراضيًا، وكل
         تغيير يتطلب سببًا وتأكيد الهوية ويُسجَّل في سجل التدقيق.

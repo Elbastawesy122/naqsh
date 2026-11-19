@@ -55,6 +55,7 @@ export const AUTHORITY_LABELS: Record<Authority, string> = {
   PM: 'مدير المشروع',
   FINANCE: 'المدير المالي',
   CEO: 'الرئيس التنفيذي',
+  DEPUTY_CEO: 'نائب الرئيس التنفيذي',
 };
 const STEP_STATUS: Record<
   string,
@@ -427,6 +428,11 @@ export function ApprovalTimeline({ requestNo }: { requestNo: string }) {
                     <Badge variant={STEP_STATUS[step.status]?.variant ?? 'neutral'}>
                       {STEP_STATUS[step.status]?.label ?? step.status}
                     </Badge>
+                    {cycle.steps.some((o) => o.id !== step.id && o.stage === step.stage) ? (
+                      <Badge variant="info" data-testid="joint-step">
+                        اعتماد مشترك (الرئيس التنفيذي ونائبه)
+                      </Badge>
+                    ) : null}
                     {step.addedByCorrection ? (
                       <Badge variant="warning">أُضيفت بتصحيح وسم الميزانية</Badge>
                     ) : null}

@@ -10,7 +10,7 @@
 // until one is added).
 //
 // Never settings: CFG-01 (the policy version is code, F5), CFG-14 (AI switches, AI1's
-// ai_settings), and the matrix thresholds 10,000 / 50,000 SAR (part of the policy version, §16.3).
+// ai_settings), and the matrix thresholds (7,500 / 50,000 / 300,000 SAR in v2.1; part of the policy version, §16.3).
 import {
   DEFAULT_SETTINGS,
   SETTING_KEYS as POLICY_SETTING_KEYS,

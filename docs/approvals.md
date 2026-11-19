@@ -88,3 +88,44 @@ rejection reason; resubmission to cycle 2 with cycle 1 frozen; withdraw; supplie
 cancel; OD-1 add-only in both directions and its restrictions; delegation request/approval/decision as
 delegate, overlap, missing authority, end early; OD-5 maker-checker including the beneficiary; OD-6 full
 flow including the DB CHECK.
+
+## 7. Policy FIN-POL-007 v2.1 (owner-approved change, 2026-11-19)
+
+| Amount (VAT-inclusive) | Chain                                                                     |
+| ---------------------- | ------------------------------------------------------------------------- |
+| < 7,500                | PM (budget overrun adds Finance and CEO, as before)                       |
+| 7,500 to < 50,000      | PM → Finance (was from 10,000 under v2.0)                                 |
+| 50,000 to < 300,000    | PM → Finance → CEO                                                        |
+| **≥ 300,000 (new)**    | PM → Finance → **CEO and Deputy CEO** (one parallel stage, both required) |
+
+- **Versioning.** v2.1 is a new policy version (`FIN_POL_007_V2_1`, active). v2.0 (10,000 / 50,000) is kept:
+  a cycle keeps the version it started under (§7.1), so requests already in approval are unaffected.
+- **Joint executive stage.** From 300,000 the cycle has a CEO step and a DEPUTY_CEO step with the same
+  `stage`. Both become PENDING together after Finance; either may decide first; the request stays
+  PENDING_APPROVAL until both approved. A rejection by either rejects the request and closes the other
+  step.
+- **Two different people.** Nobody who decided, or was represented in, one executive step may approve the
+  other (`decideStep`), whether as principal, as a holder of both roles, or through a delegation
+  (e.g. the Deputy acting for the CEO can't also approve as Deputy). The Deputy CEO step itself is not
+  delegable (`CreateDelegationFields`). The audit log shows each approval with its own actor.
+- **OD-1 unchanged.** A PM correction still only adds Finance/CEO steps and never removes one; it never
+  adds or removes the Deputy CEO step, which comes from the amount alone. At ≥ 300,000 both executive
+  steps are present from submission and stay required.
+- **Database (migration 0008, additive).** Authority value `DEPUTY_CEO`; `approval_steps.stage`
+  (backfilled = `step_order`, so existing cycles stay sequential); the "one PENDING step per cycle" index
+  is replaced by "each authority at most once per cycle".
+- **Review flags.** Split detection uses the active thresholds, so it now watches 7,500, 50,000 and
+  300,000.
+- **Tests.** `packages/policy/src/__tests__/policy-v2-1.test.ts` (all boundaries, joint engine) and
+  `approvals.db.test.ts` (7,499.99 / 7,500.00 / 7,500.01; 299,999.99 / 300,000.00 / 300,000.01; one
+  approval insufficient in either order; same person refused; delegation bypass refused; Deputy CEO not
+  delegable; rejection; stale version; OD-1 interaction).
+
+## 8. Four projects
+
+A fourth project started this week. Nothing in the system assumes a fixed number of projects: lists,
+filters, request association, project-scoped PM visibility and report summaries were verified with four
+projects (`apps/api/src/modules/projects/__tests__/four-projects.db.test.ts`, neutral test projects in a
+throwaway database). **The real fourth project's details (name, code, primary/backup PM, members) were
+not provided, so it was not created in production.** An Admin can create it from Projects → New project
+once those details are available.

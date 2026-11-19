@@ -200,9 +200,9 @@ describe('approval cycle progression (§6.1, §7.1)', () => {
 
   it('starts with the first step PENDING and the rest WAITING', () => {
     expect(initial).toEqual([
-      { stepOrder: 1, requiredAuthority: 'PM', status: 'PENDING' },
-      { stepOrder: 2, requiredAuthority: 'FINANCE', status: 'WAITING' },
-      { stepOrder: 3, requiredAuthority: 'CEO', status: 'WAITING' },
+      { stepOrder: 1, requiredAuthority: 'PM', status: 'PENDING', stage: 1 },
+      { stepOrder: 2, requiredAuthority: 'FINANCE', status: 'WAITING', stage: 2 },
+      { stepOrder: 3, requiredAuthority: 'CEO', status: 'WAITING', stage: 3 },
     ]);
   });
 

@@ -152,7 +152,7 @@ describe('resolveDecisionCapacity (§7.3, §7.4)', () => {
   it.each([
     ['a zero amount', { totalAmount: '0.00' }],
     ['a bad instant', { at: '15/11/2026' }],
-    ['an unknown authority', { requiredAuthority: 'DEPUTY_CEO' }],
+    ['an unknown authority', { requiredAuthority: 'COO' }],
     [
       'a malformed delegation',
       { delegations: [delegation({ endsAt: '2026-11-01T00:00:00.000Z' })] },

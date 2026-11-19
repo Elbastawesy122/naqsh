@@ -43,18 +43,21 @@ describe('determineApprovalChain: FIN-POL-007 v2.0 matrix (§5.1, §7.2)', () =>
       steps: [
         {
           stepOrder: 1,
+          stage: 1,
           requiredAuthority: 'PM',
           inclusion: 'MATRIX',
           budgetExceptionAckRequired: false,
         },
         {
           stepOrder: 2,
+          stage: 2,
           requiredAuthority: 'FINANCE',
           inclusion: 'MATRIX',
           budgetExceptionAckRequired: true,
         },
         {
           stepOrder: 3,
+          stage: 3,
           requiredAuthority: 'CEO',
           inclusion: 'MATRIX',
           budgetExceptionAckRequired: true,

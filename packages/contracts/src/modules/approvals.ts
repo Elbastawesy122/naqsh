@@ -48,6 +48,8 @@ export const CancelApprovedRequest = z.strictObject({ version: Version, reason: 
 export const ApprovalStepDto = z.strictObject({
   id: Uuid,
   stepOrder: z.number().int().min(1),
+  /** Steps sharing a stage run in parallel (policy v2.1: CEO + Deputy CEO from 300,000 SAR). */
+  stage: z.number().int().min(1),
   requiredAuthority: Authority,
   status: StepStatus,
   decidedBy: Uuid.nullable(),
@@ -131,6 +133,15 @@ export const CreateDelegationFields = z
         code: 'custom',
         path: ['projectIds'],
         message: 'Only PM delegations are scoped to projects',
+      });
+    }
+    // Policy v2.1: the Deputy CEO's own approval in the joint executive stage is not delegable
+    // (the delegation model covers PM, FINANCE and CEO, §7.5), so one person can't hold both.
+    if (v.authority === 'DEPUTY_CEO') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['authority'],
+        message: 'The Deputy CEO approval is not delegable',
       });
     }
     if (v.delegatorId !== undefined && v.delegatorId === v.delegateId) {
